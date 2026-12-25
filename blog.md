@@ -22,6 +22,8 @@ Baseline gives personal measurements context, so people can explore their own pa
 
 ## Demo
 
+[Open the live Baseline app](https://baseline-signals.vercel.app/). The static deployment keeps records in the current browser tab and does not support live SmartSpectra capture.
+
 ### Screens from the app
 
 Current app screens. My cycle, Wellbeing and Settings show clearly marked fictional demo data; the overview, Signals history and Patterns views show an empty profile.

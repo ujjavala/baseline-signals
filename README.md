@@ -2,6 +2,8 @@
 
 **Your signals across your cycle.** Baseline is a SmartSpectra-centered women's wellbeing app. Real SDK readings are the core signal; user-entered menstrual, symptom, wellbeing, activity and weight records add personal context. It is an exploratory wellbeing tool, not a medical device.
 
+**Live app:** [baseline-signals.vercel.app](https://baseline-signals.vercel.app/). This static demo keeps records in the current browser tab and does not support live SmartSpectra capture.
+
 ## What works
 
 - Period, symptom, daily wellbeing, activity and optional weight logging through a validated local API.
@@ -51,7 +53,7 @@ Vercel hosts a static SPA: build-time detection fixes storage to browser session
 
 ## Try-out scope and production gaps
 
-This is a local single-user try-out, not a production deployment. The local database is not encrypted at rest; there are no user accounts, authentication, multi-tenant isolation, hosted API, TLS deployment, backup/restore, account-level retention controls, or production monitoring. Do not expose the loopback API to a network or use it for other people's sensitive health data. A hosted multi-user product needs a different camera architecture (the current Node SDK captures on the API host), identity and authorization, protected storage, deployment/secret-management controls, privacy/legal review, and operational testing.
+The Vercel URL hosts a static single-user demo; the local API and database remain a development try-out, not a production health-data service. The local database is not encrypted at rest; there are no user accounts, authentication, multi-tenant isolation, hosted API, TLS deployment, backup/restore, account-level retention controls, or production monitoring. Do not expose the loopback API to a network or use it for other people's sensitive health data. A hosted multi-user product needs a different camera architecture (the current Node SDK captures on the API host), identity and authorization, protected storage, deployment/secret-management controls, privacy/legal review, and operational testing.
 
 The Presage npm package is proprietary and subject to Presage's Terms of Service; verify redistribution and commercial-use rights before shipping. SDK data processing and model service behavior are governed by Presage's current documentation and policies.
 
