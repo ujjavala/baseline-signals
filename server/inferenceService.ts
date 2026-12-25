@@ -1,6 +1,8 @@
 import { z } from 'zod'
-import { correlationForInferenceSchema, inferenceRequestSchema } from '../src/lib/inference-contract'
+import { correlationForInferenceSchema, inferenceRequestSchema, wellbeingSuggestionRequestSchema } from '../src/lib/inference-contract'
+import { playbookActions } from '../src/lib/playbook-actions'
 import { parseSafeAiSummary } from '../src/lib/safe-ai-summary'
+import { parseSafeAiSuggestion } from '../src/lib/safe-ai-suggestion'
 
 const providerName = 'OpenAI-compatible endpoint'
 
@@ -41,6 +43,40 @@ function extractText(body: unknown): string {
   return typeof content === 'string' ? content : content.map((part) => part.text ?? '').join('\n')
 }
 
+type ChatMessage = { role: 'system' | 'user'; content: string }
+
+async function complete(messages: ChatMessage[], maxTokens: number): Promise<string> {
+  const config = configuration()
+  if (!config.baseUrl || !config.model) {
+    throw Object.assign(new Error('No local inference provider is configured.'), { status: 503 })
+  }
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`
+  const endpoint = chatCompletionsUrl(config.baseUrl)
+  let response: Response
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify({ model: config.model, temperature: 0.1, max_tokens: maxTokens, messages }),
+    })
+  } catch {
+    throw Object.assign(new Error('The configured inference provider could not be reached.'), { status: 502 })
+  }
+  if (!response.ok) {
+    throw Object.assign(new Error('The configured inference provider could not complete the request.'), { status: 502 })
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw Object.assign(new Error('The configured inference provider returned an invalid response.'), { status: 502 })
+  }
+  return extractText(body)
+}
+
 export const inferenceService = {
   status() {
     const config = configuration()
@@ -60,42 +96,23 @@ export const inferenceService = {
     if (!correlations.success) {
       throw Object.assign(new Error('No eligible aggregate correlations were supplied.'), { status: 400 })
     }
-    const config = configuration()
-    if (!config.baseUrl || !config.model) {
-      throw Object.assign(new Error('No local inference provider is configured.'), { status: 503 })
-    }
+    const response = await complete([
+      { role: 'system', content: 'You paraphrase aggregate personal correlation statistics for a general-wellbeing app. Return one JSON object with a summary string. Use no more than two short sentences. Describe only directions and relative strengths in the supplied statistics. Do not include numbers, causes, predictions, medical terms, diagnosis, risk claims, or advice.' },
+      { role: 'user', content: JSON.stringify(correlations.data) },
+    ], 180)
+    return { summary: parseSafeAiSummary(response) }
+  },
 
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`
-    const endpoint = chatCompletionsUrl(config.baseUrl)
-    let response: Response
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        signal: AbortSignal.timeout(30_000),
-        body: JSON.stringify({
-          model: config.model,
-          temperature: 0.1,
-          max_tokens: 180,
-          messages: [
-            { role: 'system', content: 'You paraphrase aggregate personal correlation statistics for a general-wellbeing app. Return one JSON object with a summary string. Use no more than two short sentences. Describe only directions and relative strengths in the supplied statistics. Do not include numbers, causes, predictions, medical terms, diagnosis, risk claims, or advice.' },
-            { role: 'user', content: JSON.stringify(correlations.data) },
-          ],
-        }),
-      })
-    } catch {
-      throw Object.assign(new Error('The configured inference provider could not be reached.'), { status: 502 })
+  async suggest(input: unknown) {
+    const parsed = wellbeingSuggestionRequestSchema.safeParse(input)
+    if (!parsed.success) {
+      throw Object.assign(new Error(parsed.error.issues[0]?.message ?? 'Invalid suggestion request.'), { status: 400 })
     }
-    if (!response.ok) {
-      throw Object.assign(new Error('The configured inference provider could not complete the request.'), { status: 502 })
-    }
-    let body: unknown
-    try {
-      body = await response.json()
-    } catch {
-      throw Object.assign(new Error('The configured inference provider returned an invalid response.'), { status: 502 })
-    }
-    return { summary: parseSafeAiSummary(extractText(body)) }
+    const actionCatalog = playbookActions.map(({ id, label, prompt }) => ({ id, label, prompt }))
+    const response = await complete([
+      { role: 'system', content: `Choose at most one optional, low-risk everyday wellbeing idea from the approved action list. Use only the supplied aggregate summaries; describe no causes, diagnoses, medical claims, predictions, weight or body-change goals, treatment, medication, or exercise prescriptions. Do not invent actions or write advice. Do not select an action marked notHelpfulDays at least as often as helpfulDays. If the context does not support a suitable choice, abstain with actionId "none". Return JSON only in the form {"actionId":"<approved id or none>"}. Approved IDs: ${actionCatalog.map((action) => action.id).join(', ')}.` },
+      { role: 'user', content: JSON.stringify({ context: parsed.data, approvedActions: actionCatalog }) },
+    ], 80)
+    return { actionId: parseSafeAiSuggestion(response, parsed.data) }
   },
 }

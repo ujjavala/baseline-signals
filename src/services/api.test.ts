@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
+import type { WellbeingSuggestionRequest } from '../lib/inference-contract'
 
 const sessionModeKey = 'baseline.storage-mode'
 
@@ -80,5 +81,35 @@ describe('browser-session record storage', () => {
     expect(JSON.parse(String(window.sessionStorage.getItem('baseline.records.v1')))).toEqual([sample])
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ saveAs: 'measurements', persist: false })
     expect(await api.list()).toEqual([sample])
+  })
+})
+
+describe('optional AI wellbeing ideas', () => {
+  it('sends the aggregate context to the local suggestion endpoint only after an explicit request', async () => {
+    const context: WellbeingSuggestionRequest = {
+      patternKind: 'activated',
+      patternSignals: ['pulse', 'hrv'],
+      estimatedPhase: 'Luteal',
+      correlations: [{
+        signal: 'Pulse',
+        context: 'stress',
+        pearsonR: 0.62,
+        nominal95PercentInterval: [0.2, 0.82],
+        pairedDays: 12,
+      }],
+      phaseSignalComparisons: [],
+      priorActionFeedback: [],
+    }
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ actionId: 'quiet-pause' }),
+    } as Response)
+
+    await expect(api.suggestWellbeingAction(context)).resolves.toEqual({ actionId: 'quiet-pause' })
+    expect(fetch).toHaveBeenCalledWith('/api/inference/suggest', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify(context),
+    }))
   })
 })

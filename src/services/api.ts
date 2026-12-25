@@ -2,7 +2,7 @@ import type { RecordData, RecordKind, StoredRecord } from '../types'
 import { createDemoRecords } from '../lib/demo-data'
 import { recordSchemas } from '../lib/schemas'
 import { getStorageMode } from '../lib/storage-mode'
-import type { CorrelationForInference, InferenceProviderStatus } from '../lib/inference-contract'
+import type { AiSuggestionActionId, CorrelationForInference, InferenceProviderStatus, WellbeingSuggestionRequest } from '../lib/inference-contract'
 
 const sessionRecordsKey = 'baseline.records.v1'
 
@@ -104,6 +104,7 @@ export const api = {
   },
   inferenceStatus: () => request<InferenceProviderStatus>('/api/inference/status'),
   explainCorrelations: (correlations: CorrelationForInference[]) => request<{ summary: string }>('/api/inference/explain', { method: 'POST', body: JSON.stringify({ correlations }) }),
+  suggestWellbeingAction: (context: WellbeingSuggestionRequest) => request<{ actionId: AiSuggestionActionId }>('/api/inference/suggest', { method: 'POST', body: JSON.stringify(context) }),
   smartSpectraStatus: () => request<{ configured: boolean; supportedPlatform: boolean; sdkVersion: string }>('/api/smartspectra/status'),
   startSmartSpectra: (consentVersion: string, options: { includeEda: boolean; includeExpressions: boolean; includePressureTrace: boolean }) => request<{ id: string; status: string }>('/api/smartspectra/sessions', { method: 'POST', body: JSON.stringify({ consented: true, consentVersion, ...options }) }),
   getSmartSpectraSession: (id: string) => request<{ id: string; status: string; validationHint: string | null; error: string | null; measurements: Array<{ metric: 'pulse' | 'hrv' | 'breathing' | 'eda'; value: number; unit: string; stable: boolean; confidence?: number; hrvDetails?: { meanNn?: number; sdnn?: number; baevsky?: number } }>; breathingTrace: Array<{ at: string; chest?: number; abdomen?: number }>; pressureTrace: Array<{ at: string; value: number }>; expression: { at: string; stable: boolean; scores: Array<{ label: string; score: number }> } | null }>(`/api/smartspectra/sessions/${encodeURIComponent(id)}`),

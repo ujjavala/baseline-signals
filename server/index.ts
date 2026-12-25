@@ -98,6 +98,14 @@ app.post('/api/inference/explain', async (request, response) => {
     response.status(status).json({ error: error instanceof Error ? error.message : 'Inference is unavailable.' })
   }
 })
+app.post('/api/inference/suggest', async (request, response) => {
+  try {
+    response.json(await inferenceService.suggest(request.body))
+  } catch (error) {
+    const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 502
+    response.status(status).json({ error: error instanceof Error ? error.message : 'Inference is unavailable.' })
+  }
+})
 
 if (process.env.NODE_ENV !== 'test') {
   const port = Number(process.env.API_PORT ?? 4174)

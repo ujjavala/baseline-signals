@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from './ui'
+import { AiWellbeingIdea } from './ai-wellbeing-idea'
 import { bodyState, bodyStateLabels, latestReadingDay } from '../lib/signals'
 import { minimumHelpfulDays, recommendPlaybookAction } from '../lib/playbook'
+import { buildWellbeingSuggestionRequest } from '../lib/wellbeing-suggestion'
 import { getPlaybookAction, playbookActions, playbookHelpfulness, type PlaybookActionId, type PlaybookHelpfulness } from '../lib/playbook-actions'
 import type { MeasurementRecord } from '../lib/readings'
 import { useRecords } from '../stores/records'
@@ -12,6 +14,7 @@ export function PersonalPlaybook({ readings }: { readings: MeasurementRecord[] }
   const add = useRecords((state) => state.add)
   const state = useMemo(() => bodyState(readings, records), [readings, records])
   const recommendation = useMemo(() => recommendPlaybookAction(readings, records), [readings, records])
+  const suggestionContext = useMemo(() => buildWellbeingSuggestionRequest(readings, records), [readings, records])
   const pattern: { patternKey: string; kind: 'activated' | 'calmer' } | undefined = state?.patternKey && (state.kind === 'activated' || state.kind === 'calmer')
     ? { patternKey: state.patternKey, kind: state.kind }
     : undefined
@@ -56,7 +59,7 @@ export function PersonalPlaybook({ readings }: { readings: MeasurementRecord[] }
 
   return <section className="mt-4 rounded-2xl border border-[var(--line)] p-4">
     <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Personal playbook</p>
-    <p className="mt-1 text-xs leading-5">Suggestions are based only on actions you choose and mark helpful on at least {minimumHelpfulDays} different earlier days with this same stable signal pattern. They are optional wellbeing ideas, not medical advice.</p>
+    <p className="mt-1 text-xs leading-5">A saved playbook idea appears after you mark an action helpful on at least {minimumHelpfulDays} different earlier days with this same pattern. Optional AI ideas below use aggregate context and choose only from Baseline’s gentle action list.</p>
 
     {recommendation && !dismissed
       ? <div className="mt-3 rounded-xl bg-[var(--surface-soft)] p-3">
@@ -93,6 +96,14 @@ export function PersonalPlaybook({ readings }: { readings: MeasurementRecord[] }
       <Button type="submit" size="sm" variant="outline" disabled={!selectedAction || !helpfulness || saving} className="sm:col-span-2">{saving ? 'Saving…' : 'Save action reflection'}</Button>
     </form>
     <p className="mt-3 text-[10px] leading-4 text-[var(--muted)]">Current pattern: {bodyStateLabels[pattern.kind].toLowerCase()}. It compares stable pulse, HRV and breathing with your own earlier range.</p>
+    <AiWellbeingIdea
+      context={suggestionContext}
+      onTry={(action) => {
+        setSelectedAction(action)
+        setActiveAction(action)
+        setDismissed(true)
+      }}
+    />
   </section>
 }
 

@@ -6,7 +6,7 @@
 
 A period calendar can show when someone logged a period; a journal can capture how the day felt. **Baseline** adds consented SmartSpectra pulse, HRV and breathing readings, so women can view those signals alongside estimated cycle phase and the symptoms, sleep, energy, mood, stress or activity they choose to log.
 
-Instead of scoring someone against a generic norm, Baseline compares stable readings with her own history. Over time, this may make recurring changes across her cycle—or alongside everyday context—easier to notice and organize. It does not show what caused a change. A personal playbook can resurface an action she has marked helpful on three different days with a similar signal pattern.
+Instead of scoring women against a generic norm, Baseline compares their stable readings with their own history. Over time, this may make recurring changes across their cycles—or alongside everyday context—easier to notice and organize. It does not show what caused a change. A personal playbook can resurface an action they have marked helpful on three different days with a similar signal pattern. When enough context is available, they can also ask an optional AI feature to select from a short, fixed list of gentle wellbeing ideas—or abstain if none fits. It cannot write new advice.
 
 ## Demo
 
@@ -50,7 +50,7 @@ During a consented local check-in, Presage's Node SDK measures pulse, HRV and br
 
 After a standard check-in, stable pulse, HRV, breathing and opted-in EDA readings can be saved. Baseline compares a reading with a personal mean after five earlier readings. With at least ten matched days, it can show a signal/context association when the absolute correlation is at least 0.5 and the nominal 95% interval excludes zero. Two or more core signals moving beyond their recent ranges together can form a tentative pattern. When that pattern returns, the playbook can offer an action the person previously marked helpful on three different days.
 
-These personal comparisons can help women notice whether a signal tends to shift around an estimated phase or alongside something they logged, such as sleep or symptoms. The app calculates the patterns from saved data; an optional AI explanation can restate eligible aggregate correlations in plain language. It does not analyze camera images or raw diary entries, and it cannot tell whether the cycle caused a change or diagnose a condition. If no model is available, the deterministic patterns still work.
+These personal comparisons can help women notice whether a signal tends to shift around an estimated phase or alongside something they logged, such as sleep or symptoms. The app calculates the patterns from saved data; an optional AI explanation can restate eligible aggregate correlations in plain language. Separately, when an aligned pattern and enough history are present, an optional AI idea may use aggregate signal/context summaries, estimated phase comparisons, mood/energy/stress averages from earlier days with the same broad signal-state category, and prior action-feedback counts to select one preapproved, low-risk action—or abstain. Weight values, raw readings, dates and notes are excluded, and the model cannot write advice. Neither feature analyzes camera images or raw diary entries, proves a cause or diagnoses a condition. If no model is available, the deterministic patterns and feedback-based playbook still work.
 
 ![Signals history view with pulse, HRV, breathing and EDA cards, an empty observations panel, paced-breathing history and personal trends](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/signals.png)
 
@@ -64,7 +64,7 @@ These personal comparisons can help women notice whether a signal tends to shift
 
 **Best Accessibility or Wellbeing Use**
 
-Baseline is for women who want to understand their own experience across a cycle, not just keep a calendar. It lets each person choose what to track and compare her readings with her own history, using estimated phases and non-diagnostic language rather than assuming every cycle or body is the same.
+Baseline is for women who want to understand their own experiences across cycles, not just keep a calendar. They can choose what to track and compare their readings with their own history, using estimated phases and non-diagnostic language rather than assuming every cycle or body is the same.
 
 ## Consent and Data Handling
 
@@ -72,7 +72,7 @@ Before a local capture, users confirm they are 18+, review the notice and explic
 
 - Local storage defaults to SQLite; Settings can switch to tab-scoped `sessionStorage`. Switching does not move data. Vercel always uses session storage, which clears when the tab closes. Records can be exported or deleted.
 - The SDK sends requested derived measurements and session metadata to Presage for automatic Insights involving Anthropic. This is separate from the optional Baseline explanation. SDK telemetry summaries are disabled, but this does not disable automatic Insights. Cycle and wellbeing logs are not sent to Presage.
-- The optional explanation receives aggregate correlation statistics, not raw records or notes. Local runs try the configured OpenAI-compatible endpoint, then Chrome's on-device model, then no inference. Vercel uses the browser model or no inference. Provider keys stay in the local API; remote endpoints must use HTTPS and may have their own data policies.
+- The optional explanation receives aggregate correlation statistics; an AI idea receives only aggregate signal/context and prior-feedback counts, not raw readings, dates, notes or weight values. Local runs try the configured OpenAI-compatible endpoint, then Chrome's on-device model, then no inference. Vercel uses the browser model or no inference. Provider keys stay in the local API; remote endpoints must use HTTPS and may have their own data policies.
 - Demo records are fictional and kept separate from SmartSpectra measurements. The app is for general wellbeing reflection, not diagnosis or treatment.
 
 See the [full privacy notice](PRIVACY.md) and Presage's policies for details.
