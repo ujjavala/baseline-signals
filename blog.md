@@ -52,23 +52,23 @@ The try-out can showcase:
 
 These screenshots come from the running app. They show either an empty account or the optional demo mode, which has a yellow banner. None of them shows a live SmartSpectra reading.
 
-![CycleWise overview with a Start SmartSpectra button and pulse, HRV and breathing cards that each say No reading](docs/screenshots/overview.png)
+![CycleWise overview with a Start SmartSpectra button and pulse, HRV and breathing cards that each say No reading](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/overview.png)
 
 *Overview, empty account: the signal cards stay blank until there is a real reading.*
 
-![SmartSpectra check-in consent step with a data notice, two unticked checkboxes and a disabled Start real check-in button](docs/screenshots/consent.png)
+![SmartSpectra check-in consent step with a data notice, two unticked checkboxes and a disabled Start real check-in button](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/consent.png)
 
 *Consent: the start button stays disabled until the user confirms they are 18 or older and agrees to the notice.*
 
-![My cycle page in demo mode with day 4, an estimated menstrual phase and a December calendar with five logged period days](docs/screenshots/my-cycle.png)
+![My cycle page in demo mode with day 4, an estimated menstrual phase and a December calendar with five logged period days](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/my-cycle.png)
 
 *My cycle, fictional demo data: logged days are solid, and phases are labelled as estimates.*
 
-![Wellbeing page in demo mode with daily check-in and movement forms above the trend charts](docs/screenshots/wellbeing.png)
+![Wellbeing page in demo mode with daily check-in and movement forms above the trend charts](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/wellbeing.png)
 
 *Wellbeing, fictional demo data: the daily context that sits alongside the signals.*
 
-![Settings page in demo mode with JSON and CSV export buttons and a button to exit the demo and remove its data](docs/screenshots/settings.png)
+![Settings page in demo mode with JSON and CSV export buttons and a button to exit the demo and remove its data](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/settings.png)
 
 *Settings: export records, or leave demo mode and remove its data.*
 
@@ -84,13 +84,13 @@ These screenshots come from the running app. They show either an empty account o
 
 I started the API and frontend locally, confirmed that all eight routed screens render in an empty-account smoke test, and checked that each route serves successfully. The local API health and SmartSpectra configuration/platform status also responded successfully. The automated session tests use a mocked SDK. I did not start a live camera session; that requires the user's explicit consent and camera permission on the capture machine.
 
-**Important:** this is a local single-user try-out, not a hosted production service. The official Node SDK runs in the local API process and captures from a camera attached to that machine; it is not a browser-camera integration for remote users. The Presage API key stays server-side. Telemetry summaries are disabled, but Presage's current policy says the SDK automatically sends derived measurements and session metadata for AI Insights involving Anthropic; that cannot be disabled. CycleWise does not show the Insight responses or send cycle/symptom context. Read [PRIVACY.md](PRIVACY.md) before trying a real session.
+**Important:** this is a local single-user try-out, not a hosted production service. The official Node SDK runs in the local API process and captures from a camera attached to that machine; it is not a browser-camera integration for remote users. The Presage API key stays server-side. Telemetry summaries are disabled, but Presage's current policy says the SDK automatically sends derived measurements and session metadata for AI Insights involving Anthropic; that cannot be disabled. CycleWise does not show the Insight responses or send cycle/symptom context. Read [PRIVACY.md](https://github.com/ujjavala/cycle-wise/blob/main/PRIVACY.md) before trying a real session.
 
 ## Code
 
-**GitHub repository:** [Add public repository URL]
+**GitHub repository:** [github.com/ujjavala/cycle-wise](https://github.com/ujjavala/cycle-wise)
 
-The repository includes the application source code, setup instructions, technical architecture, privacy notes and a local run guide. Replace this placeholder with the public repository URL before submission.
+The repository includes the application source code, setup instructions, technical architecture, privacy notes and a local run guide.
 
 ## How It Responds to Human Signals
 
@@ -98,7 +98,7 @@ Presage SmartSpectra is the core of CycleWise, not an add-on to period tracking.
 
 The app now supports real pulse, HRV (RMSSD) and breathing-rate signals from the documented SmartSpectra SDK. Values appear only when returned by an actual consented SDK session; the app never fills empty states with invented readings.
 
-![SmartSpectra page with the SDK version, pulse, HRV and breathing metrics, and an empty observations panel](docs/screenshots/signals.png)
+![SmartSpectra page with the SDK version, pulse, HRV and breathing metrics, and an empty observations panel](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/signals.png)
 
 *The SmartSpectra page before a first check-in, with a plain-language guide to each signal.*
 
@@ -123,7 +123,7 @@ The core product idea is connecting **real SmartSpectra observations** with the 
 
 The engine requires at least ten paired days, an absolute Pearson correlation of at least 0.5 and a nominal 95% Fisher z interval excluding zero before showing a descriptive association. It reports the coefficient, interval, sample count and limitations, and excludes demo readings. The interval is not adjusted for cycle phase, time trends, repeated-day dependence or multiple comparisons; it is not a percentage probability that a relationship is true. The UI does not treat missing logs as zero. An association means only that values moved together in this person's recorded sample—not that one caused the other or that the pattern predicts future readings.
 
-![Insights page with no readings yet, a note that correlations need at least ten paired days, and a disabled Explain correlations button](docs/screenshots/insights.png)
+![Insights page with no readings yet, a note that correlations need at least ten paired days, and a disabled Explain correlations button](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/insights.png)
 
 *Insights with no readings: no pattern is shown, and the AI explanation stays disabled.*
 
@@ -164,7 +164,7 @@ Current data handling:
 - Local database contents and downloaded exports are not encrypted by this MVP. Anyone with access to the machine/workspace can access the file. Records remain until deleted or the local file/workspace is removed; OS backups are outside app control.
 - CycleWise does not make on-demand requests to a CycleWise cloud AI service. The optional Chrome Gemini Nano explanation is user-triggered and runs on-device over aggregate correlation statistics only; Chrome may download the model. Separately, the SDK automatically generates vendor Insights from derived measurements and sends them to Presage and Anthropic; the app does not display those responses. Demo mode is optional and contains fictional cycle, symptom, wellbeing, activity and weight records, but no SmartSpectra measurements; demo records are hidden by default. User-entered weight is not used to diagnose obesity or body composition.
 
-See [PRIVACY.md](PRIVACY.md) for the current full notice. Before distribution, verify the current Presage policies, required user notices/consent, SDK license, and local camera behavior on supported hardware.
+See [PRIVACY.md](https://github.com/ujjavala/cycle-wise/blob/main/PRIVACY.md) for the current full notice. Before distribution, verify the current Presage policies, required user notices/consent, SDK license, and local camera behavior on supported hardware.
 
 CycleWise is a general wellbeing application, not a medical device. It does not diagnose conditions, recommend treatments, predict heart attacks or make medical decisions.
 
