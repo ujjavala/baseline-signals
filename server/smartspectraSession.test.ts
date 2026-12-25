@@ -8,8 +8,9 @@ const sdk = vi.hoisted(() => ({
   payload: { cardio: { pulseRate: [{ value: 68, stable: true, confidence: 80 }] } } as Record<string, unknown>,
 }))
 const createSdkMeasurementRecord = vi.hoisted(() => vi.fn((data: unknown) => ({ record: { id: 'saved', kind: 'measurement', data, createdAt: '2026-12-25T00:00:00.000Z', isDemo: false } })))
+const createSmartSpectraBreathingSessionRecord = vi.hoisted(() => vi.fn((data: unknown) => ({ record: { id: 'breathing-session-saved', kind: 'breathingSession', data, createdAt: '2026-12-25T00:00:00.000Z', isDemo: false } })))
 
-vi.mock('./recordsService', () => ({ createSdkMeasurementRecord }))
+vi.mock('./recordsService', () => ({ createSdkMeasurementRecord, createSmartSpectraBreathingSessionRecord }))
 vi.mock('@smartspectra/node-sdk', () => ({
   SmartSpectraSDK: class {
     constructor(options: { requestedMetrics: number[] }) { sdk.requestedMetrics = options.requestedMetrics }
@@ -88,6 +89,33 @@ it('discards readings when the session is cancelled', async () => {
   await smartSpectraService.stop(id, false)
 
   expect(sdk.destroy).toHaveBeenCalledTimes(1)
+  expect(createSdkMeasurementRecord).not.toHaveBeenCalled()
+})
+
+it('saves the latest SDK samples to session history without adding them to personal-baseline measurements', async () => {
+  const { id } = await start()
+  const timestampUs = Date.parse('2026-12-25T12:00:00.000Z') * 1000
+  sdk.payload = {
+    cardio: {
+      pulseRate: [{ value: 72, stable: false, confidence: 45, timestamp: timestampUs }],
+      hrv: [{ rmssd: 31, stable: true, confidence: 74, timestamp: timestampUs }],
+    },
+    breathing: { rate: [{ value: 15, stable: false, confidence: 50, timestamp: timestampUs }] },
+  }
+  sdk.handlers.get('metrics')!(Buffer.alloc(0), timestampUs)
+
+  const result = await smartSpectraService.stop(id, 'breathingSession')
+
+  expect(result.saved).toBe(3)
+  expect(result.records).toEqual([])
+  expect(result.sessionRecord?.kind).toBe('breathingSession')
+  expect(createSmartSpectraBreathingSessionRecord).toHaveBeenCalledWith(expect.objectContaining({
+    readings: expect.arrayContaining([
+      expect.objectContaining({ metric: 'pulse', value: 72, stable: false }),
+      expect.objectContaining({ metric: 'hrv', value: 31, stable: true }),
+      expect.objectContaining({ metric: 'breathing', value: 15, stable: false }),
+    ]),
+  }))
   expect(createSdkMeasurementRecord).not.toHaveBeenCalled()
 })
 

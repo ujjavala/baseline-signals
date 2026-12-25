@@ -18,11 +18,11 @@ it('renders every routed screen with an empty local account', async () => {
   }))
 
   const screens = [
-    ['/', 'Your signals across your cycle'],
+    ['/', 'Your signals across your cycle.'],
     ['/my-cycle', 'Your cycle, your way'],
     ['/wellbeing', 'Notice what matters to you'],
-    ['/heart-health', 'Signal history'],
-    ['/insights', 'Your patterns, gently'],
+    ['/heart-health', 'Signals'],
+    ['/insights', 'Signals'],
     ['/check-in', 'Your SmartSpectra check-in'],
     ['/reports', 'Your wellbeing records'],
     ['/settings', 'Your data, your choice'],
@@ -32,6 +32,9 @@ it('renders every routed screen with an empty local account', async () => {
     window.history.pushState({}, '', path)
     render(<App />)
     expect(await screen.findByRole('heading', { name: title, level: 1 })).toBeTruthy()
+    if (path === '/insights') {
+      expect(screen.getByRole('link', { name: 'Patterns' }).getAttribute('aria-current')).toBe('page')
+    }
     cleanup()
   }
 })

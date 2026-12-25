@@ -20,6 +20,9 @@ describe('SmartSpectra context insights', () => {
     expect(insight?.limitation).toContain('does not establish cause')
     expect(insight?.confidenceInterval?.level).toBe(95)
     expect(insight?.confidenceInterval?.lower).toBeGreaterThan(0)
+    const beforeFeedback = generateSignalContextInsights(records)
+    records.push({ id: 'playbook', kind: 'playbookFeedback', data: { date: dates[9], patternKey: 'v1|pulse:1|hrv:1', patternKind: 'activated', action: 'paced-breathing', helpfulness: 'helpful' }, createdAt: `${dates[9]}T14:00:00.000Z`, isDemo: false })
+    expect(generateSignalContextInsights(records)).toEqual(beforeFeedback)
   })
 
   it('does not report correlations with fewer than ten matched days', () => {

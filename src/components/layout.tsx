@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  Activity, CalendarDays, Camera, HeartPulse, House, Lightbulb,
+  Activity, CalendarDays, Camera, HeartPulse, House,
   FileText, Menu, Settings, ShieldCheck, X,
 } from 'lucide-react'
 import { cn } from '../lib/utils'
@@ -11,9 +11,7 @@ import { Button } from './ui'
 
 const signalNavigation = [
   { label: 'Signals', to: '/', icon: House },
-  { label: 'Measure', to: '/check-in', icon: Camera },
   { label: 'History', to: '/heart-health', icon: HeartPulse },
-  { label: 'Patterns', to: '/insights', icon: Lightbulb },
 ]
 const contextNavigation = [
   { label: 'Cycle', to: '/my-cycle', icon: CalendarDays },
@@ -23,6 +21,8 @@ const contextNavigation = [
 
 export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+  const showMeasure = pathname !== '/' && pathname !== '/check-in'
   const hasDemo = useRecords((state) => state.records.some((record) => record.isDemo))
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--ink)]">
@@ -47,9 +47,7 @@ export function AppLayout() {
             <Brand compact />
           </div>
           <p className="hidden text-sm text-[var(--muted)] lg:block">Camera-measured signals, powered by Presage SmartSpectra</p>
-          <div className="ml-auto flex items-center gap-3">
-            <Button asChild size="sm"><NavLink to="/check-in"><Camera size={14} />Measure</NavLink></Button>
-          </div>
+          {showMeasure && <div className="ml-auto flex items-center gap-3"><Button asChild size="sm"><NavLink to="/check-in"><Camera size={14} />Measure</NavLink></Button></div>}
         </header>
         {hasDemo && <div role="status" className="border-b border-[#F0DDB4] bg-[#FFF7E5] px-5 py-2 text-center text-[11px] font-medium text-[#745C25] sm:px-8 lg:px-10">Fictional demo data is displayed on this page. Demo entries are marked and can be removed in Settings.</div>}
 

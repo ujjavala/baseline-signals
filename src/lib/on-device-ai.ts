@@ -1,4 +1,5 @@
 import type { SignalContextInsight } from './signal-context'
+import { parseSafeAiSummary } from './safe-ai-summary'
 
 type ModelSession = {
   prompt: (input: string, options: { responseConstraint: Record<string, unknown> }) => Promise<string>
@@ -26,6 +27,14 @@ const languageOptions: LanguageOptions = {
   expectedOutputs: [{ type: 'text', languages: ['en'] }],
 }
 
+export type OnDeviceModelAvailability = 'available' | 'downloadable' | 'downloading' | 'unavailable' | 'not-supported' | string
+
+export async function checkOnDeviceModelAvailability(): Promise<OnDeviceModelAvailability> {
+  const model = (window as WindowWithBuiltInAI).LanguageModel
+  if (!model) return 'not-supported'
+  return model.availability(languageOptions)
+}
+
 const responseSchema = {
   type: 'object',
   properties: { summary: { type: 'string' } },
@@ -41,7 +50,7 @@ export async function explainCorrelationsOnDevice(
   const model = (window as WindowWithBuiltInAI).LanguageModel
   if (!model) throw new Error('Chrome built-in AI is not available in this browser.')
 
-  const availability = await model.availability(languageOptions)
+  const availability = await checkOnDeviceModelAvailability()
   if (availability === 'unavailable') throw new Error('The on-device model is unavailable on this device or browser.')
 
   const statistics = insights
@@ -75,16 +84,7 @@ export async function explainCorrelationsOnDevice(
       `Explain these personal, descriptive correlations in no more than two short sentences. Describe only the directions and relative strengths present in the supplied statistics. Do not include numbers, new facts, medical terms, health-risk claims, causes, predictions, or advice. Return JSON matching the required schema. Statistics: ${JSON.stringify(statistics)}`,
       { responseConstraint: responseSchema },
     )
-    const parsed: unknown = JSON.parse(response)
-    if (!parsed || typeof parsed !== 'object' || !('summary' in parsed) || typeof parsed.summary !== 'string') {
-      throw new Error('The on-device model returned an invalid response.')
-    }
-    const summary = parsed.summary.trim()
-    if (!summary || summary.length > 420) throw new Error('The on-device model returned an invalid response.')
-    if (/\d|\b(?:diagnos\w*|obes\w*|disease|disorder|body composition|health risk|treatment|medication|medical advice|should|recommend\w*|predict\w*|caus\w*|because|therefore)\b/i.test(summary)) {
-      throw new Error('The on-device model returned wording that Baseline will not display. Review the deterministic statistics above instead.')
-    }
-    return summary
+    return parseSafeAiSummary(response)
   } finally {
     session.destroy()
   }

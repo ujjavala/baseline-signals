@@ -19,7 +19,7 @@ export function exportCsv(records: StoredRecord[]) {
   const rows = [['kind', 'date', 'details', 'demo']]
   for (const record of records) {
     const data = record.data as Record<string, unknown>
-    const date = String(data.date ?? data.startDate ?? data.measuredAt ?? '')
+    const date = String(data.date ?? data.startDate ?? data.startedAt ?? data.measuredAt ?? '')
     const details = Object.entries(data).filter(([key]) => key !== 'date' && key !== 'startDate').map(([key, value]) => `${key}: ${value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value)}`).join('; ')
     rows.push([record.kind, date, details, record.isDemo ? 'yes' : 'no'])
   }

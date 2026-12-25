@@ -24,6 +24,8 @@ describe('local records API', () => {
     expect(invalid.status).toBe(400)
     const fabricatedMeasurement = await request(app).post('/api/records').send({ kind: 'measurement', data: { measuredAt: '2026-03-01T10:00:00.000Z', metric: 'pulse', value: 72, unit: 'bpm', source: 'presage-smartspectra', explanation: 'test', limitations: 'test' } })
     expect(fabricatedMeasurement.status).toBe(400)
+    const fabricatedSession = await request(app).post('/api/records').send({ kind: 'breathingSession', data: { startedAt: '2026-03-01T10:00:00.000Z', finishedAt: '2026-03-01T10:01:00.000Z', consentedAt: '2026-03-01T10:00:00.000Z', consentVersion: '2026-12-25-v2', readings: [] } })
+    expect(fabricatedSession.status).toBe(400)
 
     const created = await request(app).post('/api/records').send({ kind: 'period', data: { startDate: '2026-03-01', endDate: '2026-03-05' } })
     expect(created.status).toBe(201)
@@ -51,6 +53,17 @@ describe('local records API', () => {
     await request(app).delete('/api/records')
   })
 
+  it('stores validated playbook feedback in the local records table', async () => {
+    const invalid = await request(app).post('/api/records').send({ kind: 'playbookFeedback', data: { date: '2026-03-10', patternKey: 'stress', patternKind: 'activated', action: 'paced-breathing', helpfulness: 'helpful' } })
+    expect(invalid.status).toBe(400)
+
+    const created = await request(app).post('/api/records').send({ kind: 'playbookFeedback', data: { date: '2026-03-10', patternKey: 'v1|pulse:1|hrv:1', patternKind: 'activated', action: 'paced-breathing', helpfulness: 'helpful' } })
+    expect(created.status).toBe(201)
+    const listed = await request(app).get('/api/records')
+    expect(listed.body.find((record: { id: string }) => record.id === created.body.id).kind).toBe('playbookFeedback')
+    expect((await request(app).delete(`/api/records/${created.body.id}`)).status).toBe(204)
+  })
+
   it('requires explicit current consent before attempting a live SDK session', async () => {
     const response = await request(app).post('/api/smartspectra/sessions').send({ consented: false })
     expect(response.status).toBe(400)
@@ -62,5 +75,16 @@ describe('local records API', () => {
     expect(response.status).toBe(200)
     expect(response.body.sdkVersion).toBe('3.5.0')
     expect(response.body).not.toHaveProperty('apiKey')
+  })
+
+  it('returns an empty no-store response when a session has no preview frame yet', async () => {
+    const response = await request(app).get('/api/smartspectra/sessions/no-session/preview')
+    expect(response.status).toBe(204)
+    expect(response.headers['cache-control']).toBe('no-store')
+  })
+
+  it('rejects unknown SmartSpectra save modes', async () => {
+    const response = await request(app).post('/api/smartspectra/sessions/no-session/stop').send({ saveAs: 'arbitrary' })
+    expect(response.status).toBe(400)
   })
 })

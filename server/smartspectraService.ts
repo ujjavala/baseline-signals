@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { RecordData, StoredRecord } from '../src/types'
-import { createSdkMeasurementRecord } from './recordsService'
+import { encodeCameraPreviewBmp } from './cameraPreview'
+import { createSdkMeasurementRecord, createSmartSpectraBreathingSessionRecord } from './recordsService'
 
 type MetricName = 'pulse' | 'hrv' | 'breathing' | 'eda'
 type HrvDetails = { meanNn?: number; sdnn?: number; baevsky?: number }
@@ -38,6 +39,8 @@ type Session = {
   status: 'running' | 'stopping' | 'error' | 'timed-out'
   validationHint: string | null
   error: string | null
+  preview: Buffer | null
+  lastPreviewAt: number
   latest: Map<MetricName, SessionMeasurement>
   stable: Map<MetricName, SessionMeasurement>
   breathingTrace: Map<string, BreathingTracePoint>
@@ -46,6 +49,7 @@ type Session = {
   includeEda: boolean
   includeExpressions: boolean
   includePressureTrace: boolean
+  startedAt: string
   consentedAt: string
   consentVersion: string
   timeout: ReturnType<typeof setTimeout>
@@ -53,8 +57,9 @@ type Session = {
   closing: boolean
 }
 
-const consentVersion = '2026-12-25'
+const consentVersion = '2026-12-25-v2'
 const sessionLimitMs = 120_000
+const previewIntervalMs = 500
 let activeSession: Session | null = null
 
 function releaseCamera(session: Session) {
@@ -70,6 +75,7 @@ function releaseCamera(session: Session) {
 async function expireSession(session: Session) {
   session.status = 'stopping'
   await releaseCamera(session)
+  session.preview = null
   if (!session.closing) session.status = 'timed-out'
 }
 
@@ -226,6 +232,8 @@ export const smartSpectraService = {
         status: 'running',
         validationHint: null,
         error: null,
+        preview: null,
+        lastPreviewAt: 0,
         latest: new Map(),
         stable: new Map(),
         breathingTrace: new Map(),
@@ -234,6 +242,7 @@ export const smartSpectraService = {
         includeEda,
         includeExpressions,
         includePressureTrace,
+        startedAt: new Date().toISOString(),
         consentedAt: new Date().toISOString(),
         consentVersion,
         timeout: setTimeout(() => { void expireSession(session!) }, sessionLimitMs),
@@ -276,9 +285,21 @@ export const smartSpectraService = {
         }
       })
       sdk.on('validationStatus', (_code, _timestampUs, hint) => { session!.validationHint = hint || null })
-      sdk.on('error', (code) => {
+      sdk.on('videoOutput', (buffer, width, height, stride, pixelFormat) => {
+        const now = Date.now()
+        if (now - session!.lastPreviewAt < previewIntervalMs) return
+        session!.lastPreviewAt = now
+        try {
+          session!.preview = encodeCameraPreviewBmp({ buffer, width, height, stride, pixelFormat })
+        } catch {
+          session!.preview = null
+        }
+      })
+      sdk.on('error', (code, message, retryable) => {
         session!.status = 'error'
-        session!.error = `SmartSpectra session error (${code}). Check camera access, network connectivity, and API-key permissions.`
+        session!.error = message
+          ? `SmartSpectra session error (${code}): ${message}${retryable ? ' You can start a fresh session after checking the camera setup.' : ''}`
+          : `SmartSpectra session error (${code}). Check camera access, network connectivity, and API-key permissions.`
       })
       sdk.on('processingStatus', (status) => {
         if (status === ProcessingStatus.kError) {
@@ -305,7 +326,12 @@ export const smartSpectraService = {
     return snapshot(activeSession)
   },
 
-  async stop(sessionId: string, save: boolean) {
+  preview(sessionId: string) {
+    if (!activeSession || activeSession.id !== sessionId || !['running', 'error'].includes(activeSession.status)) return null
+    return activeSession.preview ? Buffer.from(activeSession.preview) : null
+  },
+
+  async stop(sessionId: string, save: boolean | 'breathingSession', persist = true) {
     const session = activeSession
     if (!session || session.id !== sessionId) {
       throw Object.assign(new Error('SmartSpectra session was not found or has expired.'), { status: 404 })
@@ -318,7 +344,30 @@ export const smartSpectraService = {
     try {
       await releaseCamera(session)
       const saved: Extract<StoredRecord, { kind: 'measurement' }>[] = []
-      if (save) {
+      let sessionRecord: Extract<StoredRecord, { kind: 'breathingSession' }> | undefined
+      if (save === 'breathingSession') {
+        const sessionInput = {
+          startedAt: session.startedAt,
+          finishedAt: new Date().toISOString(),
+          consentedAt: session.consentedAt,
+          consentVersion: session.consentVersion,
+          ...(session.validationHint ? { validationHint: session.validationHint.slice(0, 200) } : {}),
+          readings: [...session.latest.values()].map(({ metric, value, unit, measuredAt, stable, confidence, hrvDetails }) => ({
+            metric,
+            value,
+            unit,
+            measuredAt,
+            stable,
+            ...(confidence === undefined ? {} : { confidence }),
+            ...(hrvDetails ? { hrvDetails } : {}),
+          })),
+        }
+        const result = persist
+          ? createSmartSpectraBreathingSessionRecord(sessionInput)
+          : createSmartSpectraBreathingSessionRecord(sessionInput, false)
+        if ('error' in result) throw new Error(result.error)
+        sessionRecord = result.record
+      } else if (save) {
         for (const sample of session.stable.values()) {
           const explanation = sample.metric === 'eda'
             ? 'An EDA Proxy value returned by SmartSpectra. The SDK documentation does not specify a unit.'
@@ -334,7 +383,7 @@ export const smartSpectraService = {
               : sample.metric === 'breathing'
                 ? 'Not a clinical respiratory assessment. Breathing rate generally needs a 30-second window; stability/confidence do not guarantee individual accuracy.'
                 : 'Not a diagnosis or medical measurement. Stability and confidence do not guarantee accuracy for an individual.'
-          const result = createSdkMeasurementRecord({
+          const measurementInput = {
             ...sample,
             source: 'presage-smartspectra',
             quality: 'stable',
@@ -345,11 +394,12 @@ export const smartSpectraService = {
             hrvDetails: sample.hrvDetails,
             consentedAt: session.consentedAt,
             consentVersion: session.consentVersion,
-          } satisfies RecordData<'measurement'>)
+          } satisfies RecordData<'measurement'>
+          const result = persist ? createSdkMeasurementRecord(measurementInput) : createSdkMeasurementRecord(measurementInput, false)
           if (result.record) saved.push(result.record)
         }
       }
-      return { sessionId, saved: saved.length, records: saved }
+      return { sessionId, saved: sessionRecord?.data.readings.length ?? saved.length, records: saved, ...(sessionRecord ? { sessionRecord } : {}) }
     } finally {
       if (activeSession?.id === sessionId) activeSession = null
     }

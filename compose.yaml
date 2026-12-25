@@ -1,0 +1,25 @@
+services:
+  baseline:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BASELINE_WEB_PORT:-5173}:5173"
+    environment:
+      NODE_ENV: development
+      API_PORT: "4174"
+      BASELINE_DB_PATH: /app/data/baseline.sqlite
+      PRESAGE_API_KEY: ${PRESAGE_API_KEY:-}
+      BASELINE_LLM_BASE_URL: ${BASELINE_LLM_BASE_URL:-}
+      BASELINE_LLM_MODEL: ${BASELINE_LLM_MODEL:-}
+      BASELINE_LLM_API_KEY: ${BASELINE_LLM_API_KEY:-}
+    volumes:
+      - baseline-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4174/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  baseline-data:

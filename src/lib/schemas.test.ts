@@ -15,6 +15,20 @@ describe('record validation', () => {
     expect(recordSchemas.daily.safeParse({ date: '2026-03-10', energy: 3, mood: 4, sleepHours: 7.5 }).success).toBe(true)
   })
 
+  it('accepts only supported action feedback and versioned signal patterns', () => {
+    const feedback = { date: '2026-03-10', patternKey: 'v1|pulse:1|hrv:1', patternKind: 'activated', action: 'paced-breathing', helpfulness: 'helpful' }
+    expect(recordSchemas.playbookFeedback.safeParse(feedback).success).toBe(true)
+    expect(recordSchemas.playbookFeedback.safeParse({ ...feedback, patternKey: 'stressful' }).success).toBe(false)
+    expect(recordSchemas.playbookFeedback.safeParse({ ...feedback, action: 'take-medication' }).success).toBe(false)
+  })
+
+  it('accepts local breathing-session snapshots but rejects duplicate metric samples', () => {
+    const reading = { measuredAt: '2026-12-25T10:00:00.000Z', metric: 'breathing', value: 14, unit: 'breaths/min', stable: false, confidence: 55 }
+    const session = { startedAt: '2026-12-25T09:59:00.000Z', finishedAt: '2026-12-25T10:00:00.000Z', consentedAt: '2026-12-25T09:59:00.000Z', consentVersion: '2026-12-25-v2', readings: [reading] }
+    expect(recordSchemas.breathingSession.safeParse(session).success).toBe(true)
+    expect(recordSchemas.breathingSession.safeParse({ ...session, readings: [reading, reading] }).success).toBe(false)
+  })
+
   it('accepts EDA Proxy values with an unspecified unit and HRV detail fields', () => {
     const shared = {
       measuredAt: '2026-03-10T12:00:00.000Z', unit: 'not documented', source: 'presage-smartspectra',

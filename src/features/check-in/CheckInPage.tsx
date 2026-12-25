@@ -1,25 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, Camera, Check, CircleHelp, LockKeyhole, ShieldCheck, Wind } from 'lucide-react'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import { toast } from 'sonner'
 import { BodyStateCard } from '../../components/body-state'
+import { PersonalPlaybook } from '../../components/personal-playbook'
 import { PageHeader } from '../../components/layout'
 import { SectionCard } from '../../components/content'
 import { Button, Card } from '../../components/ui'
+import { formatDuration } from '../../lib/format-duration'
+import { isVercelDeployment } from '../../lib/storage-mode'
 import { compareWithPersonalMean, formatReading, minimumBaselineReadings, type MeasurementRecord } from '../../lib/readings'
 import { api } from '../../services/api'
 import { useRecords } from '../../stores/records'
+import type { StoredRecord } from '../../types'
 
-const consentVersion = '2026-12-25'
-type FlowStep = 'introduction' | 'consent' | 'session' | 'complete'
+const consentVersion = '2026-12-25-v2'
+type FlowStep = 'introduction' | 'consent' | 'session' | 'complete' | 'breathing-complete'
 type LiveMeasurement = { metric: 'pulse' | 'hrv' | 'breathing' | 'eda'; value: number; unit: string; stable: boolean; confidence?: number; hrvDetails?: { meanNn?: number; sdnn?: number; baevsky?: number } }
 type BreathingTracePoint = { at: string; chest?: number; abdomen?: number }
 type PressureTracePoint = { at: string; value: number }
 type LiveExpression = { at: string; stable: boolean; scores: Array<{ label: string; score: number }> }
 const metricLabels = { pulse: 'Pulse', hrv: 'HRV · RMSSD', breathing: 'Breathing rate', eda: 'EDA proxy' } as const
 const coreMetrics = ['pulse', 'hrv', 'breathing'] as const
+const warmupSeconds = { pulse: 12, hrv: 60, breathing: 30 } as const
 
 function isMissingSession(error: unknown) {
   return error instanceof Error && 'status' in error && error.status === 404
@@ -44,6 +49,9 @@ export function CheckInPage() {
   const [savedReadings, setSavedReadings] = useState<MeasurementRecord[]>([])
   const [busy, setBusy] = useState(false)
   const [breathingGuide, setBreathingGuide] = useState(false)
+  const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null)
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [completedBreathingSession, setCompletedBreathingSession] = useState<Extract<StoredRecord, { kind: 'breathingSession' }> | null>(null)
   const refreshRecords = useRecords((state) => state.refresh)
   const mounted = useRef(false)
   const openSessionId = useRef<string | null>(null)
@@ -64,6 +72,10 @@ export function CheckInPage() {
   }, [])
 
   useEffect(() => {
+    if (isVercelDeployment) {
+      setAvailability({ configured: false, supportedPlatform: false })
+      return
+    }
     let active = true
     void api.smartSpectraStatus().then((status) => {
       if (active) setAvailability(status)
@@ -99,8 +111,17 @@ export function CheckInPage() {
     return () => { active = false; window.clearInterval(timer) }
   }, [sessionId, sessionStatus, step])
 
+  useEffect(() => {
+    if (step !== 'session' || sessionStatus !== 'running' || sessionStartedAt === null) return
+    const updateElapsed = () => setElapsedSeconds(Math.floor((Date.now() - sessionStartedAt) / 1000))
+    updateElapsed()
+    const timer = window.setInterval(updateElapsed, 1000)
+    return () => window.clearInterval(timer)
+  }, [sessionStartedAt, sessionStatus, step])
+
   function loseSession() {
     openSessionId.current = null
+    setSessionStartedAt(null)
     setBreathingTrace([])
     setPressureTrace([])
     setExpression(null)
@@ -112,6 +133,8 @@ export function CheckInPage() {
   function resetFlow() {
     openSessionId.current = null
     setSessionId(null)
+    setSessionStartedAt(null)
+    setElapsedSeconds(0)
     setMeasurements([])
     setValidationHint(null)
     setError(null)
@@ -124,6 +147,7 @@ export function CheckInPage() {
     setBreathingTrace([])
     setPressureTrace([])
     setExpression(null)
+    setCompletedBreathingSession(null)
     setStep('introduction')
   }
 
@@ -138,12 +162,15 @@ export function CheckInPage() {
       }
       openSessionId.current = session.id
       setSessionId(session.id)
+      setSessionStartedAt(Date.now())
+      setElapsedSeconds(0)
       setSessionStatus('running')
       setValidationHint(null)
       setMeasurements([])
       setBreathingTrace([])
       setPressureTrace([])
       setExpression(null)
+      setCompletedBreathingSession(null)
       setStep('session')
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : 'Could not start SmartSpectra.')
@@ -163,6 +190,7 @@ export function CheckInPage() {
       setExpression(null)
       await refreshRecords()
       setSessionId(null)
+      setSessionStartedAt(null)
       setStep('complete')
     } catch (stopError) {
       if (isMissingSession(stopError)) loseSession()
@@ -185,49 +213,140 @@ export function CheckInPage() {
     } finally { setBusy(false) }
   }
 
+  async function finishBreathingSession() {
+    if (!sessionId) return
+    setBusy(true)
+    openSessionId.current = null
+    try {
+      const result = await api.stopSmartSpectra(sessionId, 'breathingSession')
+      setCompletedBreathingSession(result.sessionRecord ?? null)
+      setMeasurements([])
+      setBreathingTrace([])
+      setPressureTrace([])
+      setExpression(null)
+      setSessionId(null)
+      setSessionStartedAt(null)
+      await refreshRecords()
+      setStep('breathing-complete')
+    } catch (finishError) {
+      if (isMissingSession(finishError)) loseSession()
+      else {
+        if (mounted.current) openSessionId.current = sessionId
+        setError(finishError instanceof Error ? finishError.message : 'Could not save this breathing session.')
+      }
+    } finally { setBusy(false) }
+  }
+
   const canStart = Boolean(availability?.configured && availability.supportedPlatform)
   return <>
     <PageHeader eyebrow="SMARTSPECTRA · CORE SIGNALS" title="Your SmartSpectra check-in" description="SmartSpectra is the core signal source for Baseline. Start a real SDK reading after reviewing the data notice and giving consent; no readings are simulated." />
     <div className="mx-auto max-w-3xl">
-      <div className="mb-5 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]"><Step active={step === 'introduction'} done={['consent', 'session', 'complete'].includes(step)}>1 · About</Step><span className="h-px flex-1 bg-[var(--line)]" /><Step active={step === 'consent'} done={['session', 'complete'].includes(step)}>2 · Consent</Step><span className="h-px flex-1 bg-[var(--line)]" /><Step active={step === 'session'} done={step === 'complete'}>3 · Measure</Step></div>
+      <div className="mb-5 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]"><Step active={step === 'introduction'} done={['consent', 'session', 'complete', 'breathing-complete'].includes(step)}>1 · About</Step><span className="h-px flex-1 bg-[var(--line)]" /><Step active={step === 'consent'} done={['session', 'complete', 'breathing-complete'].includes(step)}>2 · Consent</Step><span className="h-px flex-1 bg-[var(--line)]" /><Step active={step === 'session'} done={['complete', 'breathing-complete'].includes(step)}>3 · Live reading</Step></div>
       {step === 'introduction' && <SectionCard title="Before you begin" description="Starting a check-in is the only point at which the local SDK will request camera access.">
         <div className="grid gap-3 sm:grid-cols-2"><Info icon={<Camera size={18} />} title="Camera use" text="The Node SDK captures from the machine running Baseline's local API. Presage's SDK privacy policy says camera images and video are processed on-device and are not sent to Presage." /><Info icon={<CircleHelp size={18} />} title="Purpose" text="Pulse, HRV and breathing-rate observations are for general wellbeing reflection only — never diagnosis, treatment or prediction." /><Info icon={<LockKeyhole size={18} />} title="Data sharing" text="Presage automatically sends derived measurements and session metadata for AI Insights; its policy says Anthropic helps generate them. This automatic processing cannot be disabled in the SDK." /><Info icon={<ShieldCheck size={18} />} title="Consent before capture" text="SmartSpectra is central to Baseline, and camera capture remains user-controlled. SDK telemetry summaries are disabled, but this does not disable AI Insights. Cancel stops capture without saving readings in Baseline." /></div>
         <p className="mt-4 text-[11px] leading-5 text-[var(--muted)]">Baseline does not send your cycle, symptoms or wellbeing logs to Presage and does not display the SDK's generated AI Insights. Presage says it stores Insights requests/responses while the developer account is active and deletes them within 60 days after account closure; U.S. processing and other vendor terms may apply. Review <a className="underline" href="https://presagetech.com/legal/privacy-policy" target="_blank" rel="noreferrer">Presage's SmartSpectra SDK privacy policy</a>, <a className="underline" href="https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy" target="_blank" rel="noreferrer">telemetry documentation</a> and terms before proceeding.</p>
         <div className="mt-5 flex justify-end"><Button onClick={() => setStep('consent')}>Review consent</Button></div>
       </SectionCard>}
       {step === 'consent' && <SectionCard title="Consent and data notice" description="Starting begins an actual SDK session and may consume your Presage account allowance.">
-        {!availability?.configured && <div className="mb-3 rounded-2xl bg-[#F8ECE5] p-4 text-xs leading-5 text-[#785541]">PRESAGE_API_KEY is not configured in the server environment. Add it to the ignored local .env file, then restart Baseline.</div>}
+        {isVercelDeployment && <div className="mb-3 rounded-2xl bg-[#F8ECE5] p-4 text-xs leading-5 text-[#785541]">Live SmartSpectra capture is unavailable in this Vercel deployment: the camera SDK runs in the local Node API, which is not deployed here. Use a supported local installation for real readings.</div>}
+        {!isVercelDeployment && !availability?.configured && <div className="mb-3 rounded-2xl bg-[#F8ECE5] p-4 text-xs leading-5 text-[#785541]">PRESAGE_API_KEY is not configured in the server environment. Add it to the ignored local .env file, then restart Baseline.</div>}
         {availability?.configured && !availability.supportedPlatform && <div className="mb-3 rounded-2xl bg-[#F8ECE5] p-4 text-xs leading-5 text-[#785541]">This operating system and CPU architecture are not supported by the installed SmartSpectra Node SDK.</div>}
-        <div className="space-y-2 rounded-2xl bg-[var(--surface-soft)] p-4 text-xs leading-5 text-[var(--muted)]"><p>• The local Node SDK captures camera frames. Presage's published SDK privacy policy says images/video and face-derived signals stay on-device and are not sent to Presage.</p><p>• During each session, the SDK automatically sends requested derived measurements and session metadata to Presage for AI Insights involving Anthropic. This cannot be disabled; Baseline does not show the generated Insight responses.</p><p>• SDK telemetry summaries are disabled, but that does not disable authentication, model delivery or automatic Insights. No cycle, symptom, mood, sleep or activity history is sent by Baseline.</p><p>• Baseline saves only stable requested readings, with timestamp and consent version. Breathing/arterial traces and expression scores are session-only. Saved records remain in this local database until you delete them.</p><p>• HRV typically needs a 60-second window; breathing rate needs 30 seconds; EDA Proxy may take over 35 seconds to produce its first sample. These are general-wellbeing observations, not medical measurements or advice. Starting a session may use your Presage account allowance.</p></div>
+        <div className="space-y-2 rounded-2xl bg-[var(--surface-soft)] p-4 text-xs leading-5 text-[var(--muted)]"><p>• The local Node SDK captures camera frames. During measurement Baseline shows a small, temporary preview from the SDK to help with positioning; Baseline does not save that preview.</p><p>• Presage's published SDK privacy policy says images/video and face-derived signals stay on-device and are not sent to Presage.</p><p>• During each session, the SDK automatically sends requested derived measurements and session metadata to Presage for AI Insights involving Anthropic. This cannot be disabled; Baseline does not show the generated Insight responses.</p><p>• SDK telemetry summaries are disabled, but that does not disable authentication, model delivery or automatic Insights. No cycle, symptom, mood, sleep or activity history is sent by Baseline.</p><p>• Standard check-ins save only stable requested readings. Finishing a paced-breathing session saves the latest available readings—including unstable ones—as a separate local session-history snapshot; these snapshots do not change your personal baselines. Breathing/arterial traces and expression scores are not saved. Saved records remain in this local database until you delete them.</p><p>• Typical signal windows are about 12 seconds for pulse, 30 seconds for breathing rate, and 60 seconds for HRV. EDA Proxy may take over 35 seconds to produce its first sample. These are general-wellbeing observations, not medical measurements or advice. Starting a session may use your Presage account allowance.</p></div>
         {error && <p role="alert" className="mt-3 rounded-xl bg-[#F8ECE5] p-3 text-xs text-[#785541]">{error}</p>}
         <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--line)] p-4"><input type="checkbox" checked={adultConfirmed} onChange={(event) => setAdultConfirmed(event.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" /><span className="text-xs leading-5">I confirm that I am 18 years of age or older. SmartSpectra must not be used by anyone under 18.</span></label>
         <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--line)] p-4"><input type="checkbox" checked={consented} onChange={(event) => setConsented(event.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" /><span className="text-xs leading-5">I have read this notice and consent to camera capture, sending derived measurements to Presage for automatic AI Insights involving Anthropic, and saving stable readings in this local Baseline database for this session.</span></label>
         <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--line)] p-4"><input type="checkbox" checked={includeEda} onChange={(event) => setIncludeEda(event.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" /><span className="text-xs leading-5"><strong>Optional EDA Proxy:</strong> request this additional camera-derived autonomic signal. Its unit is not documented; the first sample may take over 35 seconds. This requested signal may be included in automatic Presage Insights; stable readings are also saved locally. It cannot identify an emotion or its cause.</span></label>
         <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--line)] p-4"><input type="checkbox" checked={includeExpressions} onChange={(event) => setIncludeExpressions(event.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" /><span className="text-xs leading-5"><strong>Optional facial-expression estimates:</strong> request only the SDK’s expression categories (unspecified, angry, contempt, disgust, fear, happy, neutral, sad and surprise). Scores remain on this device, appear only during this session and are not saved or sent to Presage. They describe visible expression, not mood or mental state; “frown” is not an SDK category.</span></label>
         <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--line)] p-4"><input type="checkbox" checked={includePressureTrace} onChange={(event) => setIncludePressureTrace(event.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" /><span className="text-xs leading-5"><strong>Optional relative arterial waveform:</strong> show a unitless relative trace for this session only. It is not a blood-pressure reading or a calibrated measurement; requested data may be sent for automatic Presage Insights.</span></label>
-        <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--line)] p-4"><input type="checkbox" checked={breathingGuide} onChange={(event) => setBreathingGuide(event.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" /><span className="text-xs leading-5">Optional paced breathing: follow a guide while watching your breathing rate. Nothing is saved in Baseline, so paced readings do not change your usual.</span></label>
+        <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--line)] p-4"><input type="checkbox" checked={breathingGuide} onChange={(event) => setBreathingGuide(event.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" /><span className="text-xs leading-5">Optional paced-breathing session: follow the guide while watching your signals. When you finish, the latest SDK readings and session time are saved to local history, separately from your usual signal baselines.</span></label>
         <div className="mt-5 flex justify-between"><Button variant="ghost" onClick={() => setStep('introduction')}>Back</Button><Button disabled={!adultConfirmed || !consented || !canStart || busy} onClick={() => void startSession()}>{busy ? 'Starting…' : breathingGuide ? 'Start breathing session' : 'Start real check-in'}</Button></div>
       </SectionCard>}
-      {step === 'session' && <SectionCard title={sessionStatus === 'timed-out' ? 'Time limit reached' : sessionStatus === 'lost' ? 'Session ended' : 'SmartSpectra is measuring'} description={sessionStatus === 'timed-out' ? 'The camera has stopped. Save the stable readings from this session or discard them.' : sessionStatus === 'lost' ? 'Baseline can no longer reach this session.' : 'Stay still and follow the positioning guidance while the SDK validates the signal.'}>
+      {step === 'session' && <SectionCard title={sessionStatus === 'timed-out' ? 'Time limit reached' : sessionStatus === 'lost' ? 'Session ended' : sessionStatus === 'error' ? 'Camera session needs attention' : 'SmartSpectra is measuring'} description={sessionStatus === 'timed-out' ? 'The camera has stopped. Save the stable readings from this session or discard them.' : sessionStatus === 'lost' ? 'Baseline can no longer reach this session.' : sessionStatus === 'error' ? 'The SDK reported a capture problem. Review the message below; you can still save any stable readings already collected.' : 'Keep your face and upper chest in view while the SDK validates the signal.'}>
         {validationHint && sessionStatus !== 'timed-out' && <p role="status" className="mb-3 rounded-xl bg-[var(--surface-soft)] p-3 text-xs leading-5">{validationHint}</p>}
         {error && <p role="alert" className="mb-3 rounded-xl bg-[#F8ECE5] p-3 text-xs text-[#785541]">{error}</p>}
+        {sessionId && sessionStatus !== 'timed-out' && sessionStatus !== 'lost' && <LiveCameraPreview sessionId={sessionId} />}
+        <div className="mb-4 rounded-xl border border-[var(--line)] p-3 text-[11px] leading-5 text-[var(--muted)]"><strong className="text-[var(--foreground)]">For a clear capture:</strong> keep one face and your upper chest in frame, place the camera on a stable surface, use even light from in front, and stay still and quiet. Typical warm-up windows are about 12 seconds for pulse, 30 seconds for breathing and 60 seconds for HRV.</div>
         {breathingGuide && sessionStatus === 'running' && <BreathingGuide />}
         <div className="grid gap-3 sm:grid-cols-3">{(includeEda ? [...coreMetrics, 'eda' as const] : coreMetrics).map((metric) => {
           const sample = measurements.find((item) => item.metric === metric)
           const label = metricLabels[metric]
+          const warmup = metric === 'eda' ? 35 : warmupSeconds[metric]
+          const waiting = elapsedSeconds < warmup ? `Building signal · allow about ${warmup} seconds` : 'No SDK sample yet · check framing and lighting'
           const Icon = metric === 'pulse' ? Camera : metric === 'hrv' || metric === 'eda' ? Activity : Wind
-          return <div key={metric} className="rounded-2xl bg-[var(--background)] p-4"><Icon size={17} className="text-[var(--primary)]" /><p className="mt-2 text-xs font-semibold">{label}</p><p className="mt-1 font-heading text-2xl font-semibold">{sample ? `${formatReading(sample.value)} ${sample.unit}` : 'Waiting…'}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{sample ? `${sample.stable ? 'Stable' : 'Still validating'}${sample.confidence === undefined ? '' : ` · ${sample.confidence.toFixed(0)}% confidence`}` : 'No SDK reading yet'}</p>{sample?.hrvDetails && <p className="mt-2 text-[10px] leading-4 text-[var(--muted)]">Mean NN {sample.hrvDetails.meanNn?.toFixed(1) ?? '—'} ms · SDNN {sample.hrvDetails.sdnn?.toFixed(1) ?? '—'} ms · Baevsky index {sample.hrvDetails.baevsky?.toFixed(1) ?? '—'}</p>}</div>
+          return <div key={metric} className="rounded-2xl bg-[var(--background)] p-4"><Icon size={17} className="text-[var(--primary)]" /><p className="mt-2 text-xs font-semibold">{label}</p><p className="mt-1 font-heading text-2xl font-semibold">{sample ? `${formatReading(sample.value)} ${sample.unit}` : 'Waiting…'}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{sample ? `${sample.stable ? 'Stable' : 'Still validating'}${sample.confidence === undefined ? '' : ` · ${sample.confidence.toFixed(0)}% confidence`}` : waiting}</p>{sample?.hrvDetails && <p className="mt-2 text-[10px] leading-4 text-[var(--muted)]">Mean NN {sample.hrvDetails.meanNn?.toFixed(1) ?? '—'} ms · SDNN {sample.hrvDetails.sdnn?.toFixed(1) ?? '—'} ms · Baevsky index {sample.hrvDetails.baevsky?.toFixed(1) ?? '—'}</p>}</div>
         })}</div>
         <BreathingTraceChart points={breathingTrace} />
         {includePressureTrace && <PressureTraceChart points={pressureTrace} />}
         {includeExpressions && <ExpressionReadout expression={expression} />}
-        <p className="mt-4 text-[11px] leading-5 text-[var(--muted)]">{breathingGuide ? 'Nothing from this breathing session is saved in Baseline.' : 'Only stable SDK readings are saved when you finish. Unstable samples are displayed for feedback but not persisted.'} The camera stops after two minutes, and leaving this page cancels the session without saving.</p>
-        {sessionStatus === 'lost' ? <div className="mt-5 flex justify-end"><Button onClick={resetFlow}>Start over</Button></div> : breathingGuide ? <div className="mt-5 flex justify-end"><Button disabled={busy} onClick={() => void cancelSession()}>Finish breathing</Button></div> : <div className="mt-5 flex justify-between"><Button variant="ghost" disabled={busy} onClick={() => void cancelSession()}>{sessionStatus === 'timed-out' ? 'Discard' : 'Cancel without saving'}</Button><Button disabled={busy} onClick={() => void stopSession()}>{busy ? 'Finishing…' : sessionStatus === 'timed-out' ? 'Save stable readings' : 'Stop and save stable readings'}</Button></div>}
+        <p className="mt-4 text-[11px] leading-5 text-[var(--muted)]">{breathingGuide ? 'Finishing saves the latest available SDK readings to local session history, including whether each was stable. They do not change your usual signal baselines.' : 'Only stable SDK readings are saved when you finish. Unstable samples are displayed for feedback but not persisted.'} The camera stops after two minutes, and leaving this page cancels the session without saving.</p>
+        {sessionStatus === 'lost' ? <div className="mt-5 flex justify-end"><Button onClick={resetFlow}>Start over</Button></div> : breathingGuide ? <div className="mt-5 flex justify-between"><Button variant="ghost" disabled={busy} onClick={() => void cancelSession()}>Discard without saving</Button><Button disabled={busy} onClick={() => void finishBreathingSession()}>{busy ? 'Saving session…' : 'Finish and save to history'}</Button></div> : <div className="mt-5 flex justify-between"><Button variant="ghost" disabled={busy} onClick={() => void cancelSession()}>{sessionStatus === 'timed-out' ? 'Discard' : 'Cancel without saving'}</Button><Button disabled={busy} onClick={() => void stopSession()}>{busy ? 'Finishing…' : sessionStatus === 'timed-out' ? 'Save stable readings' : 'Stop and save stable readings'}</Button></div>}
       </SectionCard>}
       {step === 'complete' && <CheckInResults readings={savedReadings} onRestart={() => { setBreathingGuide(false); resetFlow() }} onBreathe={() => { resetFlow(); setBreathingGuide(true); setStep('consent') }} />}
-      <Card className="mt-4 p-4"><p className="text-[11px] leading-5 text-[var(--muted)]">Status: {availability === null ? 'checking local SDK configuration…' : !availability.configured ? 'add the server-side Presage API key to enable live capture' : !availability.supportedPlatform ? 'unsupported capture host' : 'real SDK integration ready'}. Sample/demo records are never generated automatically.</p></Card>
+      {step === 'breathing-complete' && completedBreathingSession && <BreathingSessionResults session={completedBreathingSession} onDone={resetFlow} />}
+      <Card className="mt-4 p-4"><p className="text-[11px] leading-5 text-[var(--muted)]">Status: {availability === null ? 'checking local SDK configuration…' : isVercelDeployment ? 'live capture requires the local Node API and a supported camera host' : !availability.configured ? 'add the server-side Presage API key to enable live capture' : !availability.supportedPlatform ? 'unsupported capture host' : 'real SDK integration ready'}. Sample/demo records are never generated automatically.</p></Card>
     </div>
   </>
+}
+
+function LiveCameraPreview({ sessionId }: { sessionId: string }) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewUnavailable, setPreviewUnavailable] = useState(false)
+  const previewUrlRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    let loading = false
+    let emptyFrames = 0
+    let failures = 0
+    const updatePreview = async () => {
+      if (loading) return
+      loading = true
+      try {
+        const response = await fetch(`/api/smartspectra/sessions/${encodeURIComponent(sessionId)}/preview`, { cache: 'no-store' })
+        if (response.status === 204) {
+          emptyFrames += 1
+          if (active && emptyFrames >= 3) setPreviewUnavailable(true)
+          return
+        }
+        if (!response.ok) {
+          failures += 1
+          if (active && failures >= 3) setPreviewUnavailable(true)
+          return
+        }
+        const blob = await response.blob()
+        if (!active || typeof URL.createObjectURL !== 'function') return
+        const nextUrl = URL.createObjectURL(blob)
+        const previousUrl = previewUrlRef.current
+        previewUrlRef.current = nextUrl
+        setPreviewUrl(nextUrl)
+        setPreviewUnavailable(false)
+        emptyFrames = 0
+        failures = 0
+        if (previousUrl) URL.revokeObjectURL(previousUrl)
+      } catch {
+        failures += 1
+        if (active && failures >= 3) setPreviewUnavailable(true)
+      } finally {
+        loading = false
+      }
+    }
+
+    void updatePreview()
+    const timer = window.setInterval(() => { void updatePreview() }, 1000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+  }, [sessionId])
+
+  return <section className="mb-4 overflow-hidden rounded-2xl border border-[var(--line)]" aria-label="Temporary camera preview">
+    <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2"><p className="text-xs font-semibold">Live camera preview</p><span className="text-[10px] text-[var(--muted)]">On this device · not saved</span></div>
+    {previewUrl
+      ? <img src={previewUrl} alt="Live camera view for checking face and upper-chest framing" className="mx-auto max-h-64 w-full bg-black object-contain" />
+      : <p role="status" className="bg-[var(--surface-soft)] p-4 text-[11px] leading-5 text-[var(--muted)]">{previewUnavailable ? 'The SDK has not supplied a preview frame. Follow the positioning hint above; signal capture can continue without the preview.' : 'Opening the camera preview…'}</p>}
+  </section>
 }
 
 function BreathingGuide() {
@@ -254,9 +373,26 @@ function CheckInResults({ readings, onRestart, onBreathe }: { readings: Measurem
     })}</div>
     {missing.length > 0 && <p className="mt-3 text-[11px] leading-5 text-[var(--muted)]">No stable reading for: {missing.map((metric) => metricLabels[metric]).join(', ')}.</p>}
     <BodyStateCard readings={readings} />
+    <PersonalPlaybook readings={readings} />
     <QuickContext />
     <p className="mt-4 text-[11px] leading-5 text-[var(--muted)]">Differences from your mean are descriptive, not good or bad results. Logging how you feel today lets Baseline compare these signals with your context.</p>
-    <div className="mt-5 flex flex-wrap justify-end gap-3"><Button variant="ghost" onClick={onRestart}>New check-in</Button><Button variant="outline" onClick={onBreathe}>Try paced breathing</Button><Button asChild variant="outline"><Link to="/insights">See insights</Link></Button><Button asChild><Link to="/wellbeing">Log today's context</Link></Button></div>
+    <div className="mt-5 flex flex-wrap justify-end gap-3"><Button variant="ghost" onClick={onRestart}>New check-in</Button><Button variant="outline" onClick={onBreathe}>Try paced breathing</Button><Button asChild variant="outline"><Link to="/heart-health?view=patterns">See patterns</Link></Button><Button asChild><Link to="/wellbeing">Log today's context</Link></Button></div>
+  </SectionCard>
+}
+
+function BreathingSessionResults({ session, onDone }: { session: Extract<StoredRecord, { kind: 'breathingSession' }>; onDone: () => void }) {
+  const { data } = session
+  return <SectionCard title="Breathing session saved" description="The latest SDK readings are stored in session history, separately from your usual signal baselines.">
+    <p className="text-[11px] text-[var(--muted)]">{format(parseISO(data.startedAt), 'd MMM yyyy, h:mm a')} · {formatDuration(data.startedAt, data.finishedAt)}</p>
+    {data.readings.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{data.readings.map((reading) => <div key={reading.metric} className="rounded-2xl bg-[var(--background)] p-4">
+      <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold">{metricLabels[reading.metric]}</p><span className="text-[10px] text-[var(--muted)]">{reading.stable ? 'Stable' : 'Still validating'}</span></div>
+      <p className="mt-1 font-heading text-2xl font-semibold">{formatReading(reading.value)} <span className="text-xs font-medium text-[var(--muted)]">{reading.unit}</span></p>
+      <p className="mt-1 text-[10px] text-[var(--muted)]">Sampled {format(parseISO(reading.measuredAt), 'h:mm:ss a')}{reading.confidence === undefined ? '' : ` · ${reading.confidence.toFixed(0)}% SDK confidence`}</p>
+      {reading.hrvDetails && <p className="mt-2 text-[10px] leading-4 text-[var(--muted)]">Mean NN {reading.hrvDetails.meanNn?.toFixed(1) ?? '—'} ms · SDNN {reading.hrvDetails.sdnn?.toFixed(1) ?? '—'} ms · Baevsky index {reading.hrvDetails.baevsky?.toFixed(1) ?? '—'}</p>}
+    </div>)}</div> : <p className="mt-4 rounded-xl bg-[var(--surface-soft)] p-4 text-xs leading-5">No SDK signal sample was available before the session ended. The session itself is saved in history so you can confirm when it ran.</p>}
+    {data.validationHint && <p className="mt-3 rounded-xl bg-[var(--surface-soft)] p-3 text-[11px] leading-5">Last capture hint: {data.validationHint}</p>}
+    <p className="mt-3 text-[10px] leading-4 text-[var(--muted)]">These are the latest values available when you finished; they are not a full time-series recording and do not change your personal baseline. SDK confidence and stability do not guarantee individual accuracy.</p>
+    <div className="mt-5 flex flex-wrap justify-end gap-3"><Button variant="ghost" onClick={onDone}>Done</Button><Button asChild><Link to="/heart-health?view=history">Open signal history</Link></Button></div>
   </SectionCard>
 }
 

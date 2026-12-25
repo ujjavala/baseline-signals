@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: {
+    __VERCEL_DEPLOYMENT__: JSON.stringify(process.env.VERCEL === '1'),
+  },
   server: { proxy: { '/api': 'http://127.0.0.1:4174' } },
   build: {
     rollupOptions: {

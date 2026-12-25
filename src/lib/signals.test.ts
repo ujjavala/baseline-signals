@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bodyState, latestReadings } from './signals'
+import { bodyState, latestReadingDay, latestReadings } from './signals'
 import type { StoredRecord } from '../types'
 
 const day = (n: number, pulse: number, hrv: number) => (['pulse', 'hrv'] as const).map((metric) => ({
@@ -23,8 +23,22 @@ describe('bodyState', () => {
     expect(stateFor(80, 60)?.kind).toBe('mixed')
   })
 
+  it('creates an ordered, versioned signature only for aligned activation patterns', () => {
+    expect(stateFor(80, 40)?.patternKey).toBe('v1|pulse:1|hrv:1')
+    expect(stateFor(60, 60)?.patternKey).toBe('v1|pulse:-1|hrv:-1')
+    expect(stateFor(80, 50)?.patternKey).toBeUndefined()
+  })
+
   it('stays silent without enough history', () => {
     expect(bodyState(latestReadings(day(1, 70, 50)), day(1, 70, 50))).toBeUndefined()
+  })
+
+  it('does not combine measurements from different local days into one pattern', () => {
+    const pulse = day(11, 80, 50).find((record) => record.kind === 'measurement' && record.data.metric === 'pulse')!
+    const hrv = day(12, 70, 40).find((record) => record.kind === 'measurement' && record.data.metric === 'hrv')!
+    const current = [pulse, hrv] as unknown as Parameters<typeof bodyState>[0]
+    expect(latestReadingDay(current)).toBe('2026-12-12')
+    expect(bodyState(current, [...history, pulse, hrv])).toBeUndefined()
   })
 
   it('does not make an overall label when only one signal changes', () => {

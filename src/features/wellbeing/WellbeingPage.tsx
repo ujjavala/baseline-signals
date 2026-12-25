@@ -8,6 +8,8 @@ import { EmptyState, Notice, SectionCard } from '../../components/content'
 import { Button } from '../../components/ui'
 import { phaseAtDate, orderedPeriods } from '../../lib/cycle'
 import { activityNames, recordSchemas } from '../../lib/schemas'
+import { getPlaybookAction } from '../../lib/playbook-actions'
+import { bodyStateLabels } from '../../lib/signals'
 import { useRecords } from '../../stores/records'
 import type { StoredRecord } from '../../types'
 
@@ -21,6 +23,7 @@ export function WellbeingPage() {
   const dailies = records.filter((record): record is Extract<StoredRecord, { kind: 'daily' }> => record.kind === 'daily').sort((a, b) => a.data.date.localeCompare(b.data.date))
   const activities = records.filter((record): record is Extract<StoredRecord, { kind: 'activity' }> => record.kind === 'activity').sort((a, b) => b.data.date.localeCompare(a.data.date))
   const weights = records.filter((record): record is Extract<StoredRecord, { kind: 'weight' }> => record.kind === 'weight').sort((a, b) => a.data.date.localeCompare(b.data.date))
+  const playbookFeedback = records.filter((record): record is Extract<StoredRecord, { kind: 'playbookFeedback' }> => record.kind === 'playbookFeedback').sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt))
   const [date, setDate] = useState(today())
   const [energy, setEnergy] = useState('3')
   const [mood, setMood] = useState('3')
@@ -96,6 +99,8 @@ export function WellbeingPage() {
     </div>
 
     <SectionCard className="mt-5" title="Your check-ins" description="Every daily check-in you have saved, newest first.">{dailies.length ? <div className="max-h-80 space-y-2 overflow-y-auto">{dailies.slice().reverse().map((item) => <RecordRow key={item.id} title={`Check-in · ${format(parseISO(item.data.date), 'd MMM yyyy')}`} subtitle={[`Energy ${item.data.energy}/5`, `Mood ${item.data.mood}/5`, item.data.sleepHours === undefined ? '' : `Sleep ${item.data.sleepHours}h`, item.data.stress === undefined ? '' : `Stress ${item.data.stress}/5`, item.data.notes].filter(Boolean).join(' · ')} demo={item.isDemo} onDelete={() => deleteEntry(item.id)} />)}</div> : <EmptyState icon={<Moon size={20} />} title="No check-ins yet" description="Your saved daily check-ins will show here." />}</SectionCard>
+
+    <SectionCard className="mt-5" title="Your personal playbook" description="Actions you chose and how helpful they felt. Suggestions use this feedback only for a matching signal pattern.">{playbookFeedback.length ? <div className="max-h-72 space-y-2 overflow-y-auto">{playbookFeedback.map((item) => <RecordRow key={item.id} title={`${getPlaybookAction(item.data.action).label} · ${item.data.helpfulness === 'helpful' ? 'helpful' : item.data.helpfulness === 'not-helpful' ? 'not helpful' : 'not sure'}`} subtitle={`${format(parseISO(item.data.date), 'd MMM yyyy')} · ${bodyStateLabels[item.data.patternKind]}`} demo={item.isDemo} onDelete={() => deleteEntry(item.id)} />)}</div> : <EmptyState icon={<Activity size={20} />} title="No action feedback yet" description="After a check-in shows a repeated signal pattern, record an action you chose and how it felt." />}</SectionCard>
 
     <div className="mt-5 grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
       <SectionCard title="Recent activity" description="Your movement log, without judgement.">{activities.length ? <div className="space-y-2">{activities.slice(0, 8).map((item) => <RecordRow key={item.id} title={item.data.type} subtitle={`${format(parseISO(item.data.date), 'd MMM yyyy')} · ${item.data.durationMinutes} min · ${item.data.intensity}`} demo={item.isDemo} onDelete={() => deleteEntry(item.id)} />)}</div> : <EmptyState icon={<Activity size={20} />} title="No activity logged" description="Your activity history will show here." />}</SectionCard>

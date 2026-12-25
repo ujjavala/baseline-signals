@@ -10,6 +10,7 @@ const realReadings = (records: StoredRecord[]) => records
   .sort((a, b) => a.data.measuredAt.localeCompare(b.data.measuredAt))
 
 export const localDay = (timestamp: string) => format(parseISO(timestamp), 'yyyy-MM-dd')
+export const latestReadingDay = (readings: MeasurementRecord[]) => readings.map((reading) => localDay(reading.data.measuredAt)).sort().at(-1)
 
 export function summariseSignal(metric: (typeof signalMetrics)[number], records: StoredRecord[]) {
   const readings = realReadings(records).filter((record) => record.data.metric === metric)
@@ -64,6 +65,7 @@ export const bodyStateLabels = {
 
 const patternBaselineDays = 10
 const patternWindowDays = 14
+const patternMetricOrder = ['pulse', 'hrv', 'breathing'] as const
 
 type SignalDirection = -1 | 0 | 1
 type BodyStateKind = keyof typeof bodyStateLabels
@@ -98,15 +100,22 @@ function directionFromPersonalRange(reading: MeasurementRecord, records: StoredR
 
 /** Requires 10 stable prior days per signal; the result is qualitative, not calibrated confidence. */
 export function bodyState(readings: MeasurementRecord[], records: StoredRecord[]) {
-  const latestByMetric = new Map(readings.map((reading) => [reading.data.metric, reading]))
+  const currentDay = latestReadingDay(readings)
+  const latestByMetric = new Map<MeasurementRecord['data']['metric'], MeasurementRecord>()
+  for (const reading of readings) {
+    if (localDay(reading.data.measuredAt) !== currentDay) continue
+    const previous = latestByMetric.get(reading.data.metric)
+    if (!previous || reading.data.measuredAt > previous.data.measuredAt) latestByMetric.set(reading.data.metric, reading)
+  }
   const directions = [...latestByMetric.values()].flatMap((reading) => {
+    if (reading.data.metric === 'eda') return []
     const direction = directionFromPersonalRange(reading, records)
-    return direction === undefined ? [] : [direction]
+    return direction === undefined ? [] : [{ metric: reading.data.metric, direction }]
   })
   if (directions.length < 2) return undefined
 
-  const higher = directions.filter((direction) => direction > 0).length
-  const lower = directions.filter((direction) => direction < 0).length
+  const higher = directions.filter(({ direction }) => direction > 0).length
+  const lower = directions.filter(({ direction }) => direction < 0).length
   let kind: BodyStateKind
   let aligned: number
   if (higher && lower) {
@@ -125,7 +134,13 @@ export function bodyState(readings: MeasurementRecord[], records: StoredRecord[]
     kind = 'unclear'
     aligned = 1
   }
-  return { kind, aligned, compared: directions.length }
+  const signature = directions
+    .slice()
+    .sort((left, right) => patternMetricOrder.indexOf(left.metric) - patternMetricOrder.indexOf(right.metric))
+    .map(({ metric, direction }) => `${metric}:${direction}`)
+    .join('|')
+  const patternKey = kind === 'activated' || kind === 'calmer' ? `v1|${signature}` : undefined
+  return { kind, aligned, compared: directions.length, patternKey }
 }
 
 function readingsByDay(records: StoredRecord[]) {
@@ -142,8 +157,8 @@ export const latestReadings = (records: StoredRecord[]) => readingsByDay(records
 /** What the user logged on earlier days with the same body state; needs three such days. */
 export function feltBefore(readings: MeasurementRecord[], records: StoredRecord[]) {
   const state = bodyState(readings, records)
-  if (!state) return undefined
-  const today = localDay(readings[0].data.measuredAt)
+  const today = latestReadingDay(readings)
+  if (!state || !today) return undefined
   const logs = readingsByDay(records)
     .filter((entry) => entry.day < today && bodyState(entry.readings, records)?.kind === state.kind)
     .flatMap((entry) => records.flatMap((record) => record.kind === 'daily' && !record.isDemo && record.data.date === entry.day ? [record.data] : []))
