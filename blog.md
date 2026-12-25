@@ -1,7 +1,5 @@
 # Baseline: your signals across your cycle
 
-*A women's wellbeing app that measures pulse, HRV and breathing rate with Presage SmartSpectra and sets them against your cycle.*
-
 *This is a submission for the [Presage SmartSpectra SDK Challenge: Round Two](https://dev.to/challenges/presage-2026-12-09)*
 
 ## What I Built
@@ -21,7 +19,7 @@ The current prototype can:
 - **See signals first:** The home screen shows pulse, HRV and breathing rate with a trend line and the difference from the user's own mean. **Measure** is one tap from any screen, and cycle and daily logs sit under **Context**.
 - **See signals across the cycle:** The home screen averages each signal by estimated phase, once a phase has three readings, and highlights today's phase.
 - **Tag a reading with context:** Right after a check-in, the user can add energy, mood, stress and sleep. History shows each reading with that day's context.
-- **Compare readings with a personal mean:** After a check-in, each saved reading is compared with the user's own earlier readings once there are at least five. The SmartSpectra page charts each signal once it has five readings.
+- **Compare readings with a personal mean:** After a check-in, each saved reading is compared with the user's own earlier readings once there are at least five. The SmartSpectra page charts each signal once it has five readings, on the History page.
 - **Explore signal/context correlations:** A deterministic engine pairs non-demo stable SmartSpectra readings with same-day wellbeing, activity, symptom and optional weight logs. It requires at least 10 paired days, an absolute Pearson coefficient of at least 0.5 and a nominal 95% confidence interval that excludes zero before showing an association.
 - **Explore cycle-aware signal and weight context:** With at least three paired dates in each of two estimated phases across at least two recorded cycles, it can summarize SmartSpectra and user-entered weight averages side by side. This is not an obesity assessment and does not claim that phase or weight affects a signal.
 - **Notice repeated symptoms:** With at least four recorded period starts, Insights can point out a symptom logged late in at least two of the last three completed cycles.
@@ -37,14 +35,6 @@ It's about exploring personal patterns, not applying generic rules to everyone�
 ## Demo
 
 **[Add demo video here]**
-
-The try-out can showcase:
-
-1. The signals home screen, history and patterns empty state.
-2. The check-in introduction, consent notice and live SmartSpectra session, when a valid server-side Presage API key and local camera are available.
-3. Cycle, symptom, daily wellbeing and fitness logging.
-4. An optional fictional showcase mode clearly marked as DEMO, with no fabricated SmartSpectra values. Demo records are hidden by default and excluded from insights.
-5. Local JSON/CSV export and data deletion.
 
 ### Screens from the app
 
@@ -70,6 +60,12 @@ These screenshots come from the running app. They show either an empty account o
 
 *Settings: export records, or leave demo mode and remove its data.*
 
+## Code
+
+**GitHub repository:** [github.com/ujjavala/baseline-signals](https://github.com/ujjavala/baseline-signals)
+
+The repository includes the source code, setup instructions, architecture and privacy notes.
+
 ### Run Baseline locally
 
 1. Install Node.js 22.12 or a newer LTS release and clone the project.
@@ -84,17 +80,13 @@ I started the API and frontend locally, confirmed that all eight routed screens 
 
 **Important:** this is a local single-user try-out, not a hosted production service. The official Node SDK runs in the local API process and captures from a camera attached to that machine; it is not a browser-camera integration for remote users. The Presage API key stays server-side. Telemetry summaries are disabled, but Presage's current policy says the SDK automatically sends derived measurements and session metadata for AI Insights involving Anthropic; that cannot be disabled. Baseline does not show the Insight responses or send cycle/symptom context. Read [PRIVACY.md](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) before trying a real session.
 
-## Code
-
-**GitHub repository:** [github.com/ujjavala/baseline-signals](https://github.com/ujjavala/baseline-signals)
-
-The repository includes the application source code, setup instructions, technical architecture, privacy notes and a local run guide.
-
 ## How It Responds to Human Signals
 
 Presage SmartSpectra is the core of Baseline, not an add-on to period tracking. The home screen leads with the three measured signals; History keeps every reading with its same-day context; and Patterns leads with **SmartSpectra × cycle × your context**.
 
 The app now supports real pulse, HRV (RMSSD) and breathing-rate signals from the documented SmartSpectra SDK. Values appear only when returned by an actual consented SDK session; the app never fills empty states with invented readings.
+
+**In real time:** during a session the screen updates every second with the samples the SDK returns and its positioning hints, so the user can adjust while being measured. The camera stops after two minutes at most. Once saved, the readings update the home screen, the phase averages and the comparison with the user's own mean.
 
 ![Signal history page with the SDK version, pulse, HRV and breathing metrics, and an empty observations panel](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/signals.png)
 
@@ -133,6 +125,8 @@ SmartSpectra comparisons appear only after real stable readings and enough paire
 
 **Best Accessibility or Wellbeing Use**
 
+Baseline is for adults who menstruate and want to understand their own pulse, HRV and breathing rate across their cycle, without being told what is "normal".
+
 Baseline is designed around SmartSpectra as its primary signal source, with menstrual-cycle and everyday wellbeing records adding personal context. The current supported architecture is a consented local Node SDK session attached to the machine running the API.
 
 The problem I'm exploring is that menstrual health, exercise and cardiovascular wellbeing are often treated as separate areas, even though they can be relevant to the same person's experience.
@@ -166,23 +160,3 @@ See [PRIVACY.md](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.
 
 Baseline is a general wellbeing application, not a medical device. It does not diagnose conditions, recommend treatments, predict heart attacks or make medical decisions.
 
-## Agent Session
-
-I used GitHub Copilot to help build Baseline.
-
-I approached development with a specification-first workflow, breaking the application into smaller phases rather than asking an AI coding assistant to generate everything at once.
-
-The process involved establishing the web architecture, implementing cycle and wellbeing records plus a SmartSpectra-centered signal hub/correlation engine, and integrating the documented Node SDK behind a consented local session API. No fake measurement path was created.
-
-**[Add public GitHub Copilot agent session transcript here.]**
-
-## What's Next?
-
-The next step is validating this local integration on supported camera hardware and then designing a separate production architecture:
-
-- Test real sessions for permission denial, unavailable cameras, network/auth errors, poor signal quality, cancellation and cleanup on each supported OS.
-- Complete a full accessibility and assistive-technology review.
-- For a hosted product, choose a supported client-side capture architecture, add accounts and authorization, encrypted protected storage, retention/deletion controls, secure deployment, backups, monitoring and operational tests.
-- Review Presage's current Terms of Service, privacy policy and SDK redistribution rights before any public/commercial release.
-
-The local try-out now supports real-time sensing and saves consented stable measurements. It is not production-ready or suitable for multi-user sensitive health data. A pulse reading on its own is just a number; a symptom or activity log is just an entry. The product explores personal records together without claiming causation or medical meaning.
