@@ -109,7 +109,7 @@ export function WellbeingPage() {
         {weights.length > 0 && <div className="mt-4 max-h-56 space-y-2 overflow-y-auto">{weights.slice().reverse().map((item) => <RecordRow key={item.id} title={`${item.data.kilograms} kg`} subtitle={format(parseISO(item.data.date), 'd MMM yyyy')} demo={item.isDemo} onDelete={() => deleteEntry(item.id)} />)}</div>}
       </SectionCard>
     </div>
-    <div className="mt-4"><Notice>Menstrual health, sleep, activity, weight and cardiovascular wellbeing can relate in complex, individual ways. These records cannot identify PCOS, insulin resistance or a cause. CycleWise does not set weight targets or prescribe exercise by phase.</Notice></div>
+    <div className="mt-4"><Notice>Menstrual health, sleep, activity, weight and cardiovascular wellbeing can relate in complex, individual ways. These records cannot identify PCOS, insulin resistance or a cause. Baseline does not set weight targets or prescribe exercise by phase.</Notice></div>
   </>
 }
 

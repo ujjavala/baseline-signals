@@ -1,20 +1,16 @@
-# Beyond Period Tracking: Connecting Women's Health Signals with Presage SmartSpectra
+# Baseline: your signals across your cycle
 
-*CycleWise — A SmartSpectra-led wellbeing prototype for exploring real physiological observations alongside cycle, activity and daily context.*
+*A women's wellbeing app that measures pulse, HRV and breathing rate with Presage SmartSpectra and sets them against your cycle.*
 
 *This is a submission for the [Presage SmartSpectra SDK Challenge: Round Two](https://dev.to/challenges/presage-2026-12-09)*
 
 ## What I Built
 
-Most wellbeing apps track separate things: periods, workouts, sleep or general health metrics. But those records don't exist in isolation—and a camera-based signal is more useful to explore alongside a person's own context than as a standalone number.
+Period apps know where you are in your cycle, but not what your body is doing. A pulse reading tells you what your body is doing, but not where you are in your cycle. On its own, it's just a number.
 
-Our menstrual cycle can influence how we experience energy, sleep, mood and physical activity. Cardiovascular wellbeing is another important part of the picture, yet it's often tracked separately.
+**Baseline** puts the two together. Presage SmartSpectra measures pulse, HRV and breathing rate from a camera, and Baseline compares each reading with your own history and your estimated cycle phase. It is not a period calendar with a camera button added on: the signals come first, and the cycle helps you read them.
 
-I wanted to make Presage SmartSpectra the centre of the experience, then bring cycle, symptom, activity and wellbeing records around it. The intended differentiator is **real physiological signals explored in personal context**, not another period calendar with a camera button added on.
-
-That's the idea behind **CycleWise**.
-
-CycleWise is a SmartSpectra-centered women's wellbeing web application. Real SmartSpectra readings are the core signal; menstrual cycle, symptoms, weight, activity and daily wellbeing provide personal context. A consented local session uses the official Presage Node SDK to capture real camera-based pulse, HRV and breathing-rate samples; CycleWise does not fabricate measurements.
+Baseline is a women's wellbeing web app. Symptoms, weight, activity and daily wellbeing add further context. A consented local session uses the official Presage Node SDK to capture real camera-based pulse, HRV and breathing-rate samples; Baseline does not fabricate measurements.
 
 The current prototype can:
 
@@ -22,7 +18,9 @@ The current prototype can:
 - **Log symptoms:** Track cramps, fatigue, bloating, headaches, mood changes and other symptoms.
 - **Understand daily wellbeing:** Record energy, mood, sleep and stress.
 - **Track physical activity:** Log workouts and explore how activity patterns vary across different cycle phases.
-- **See the SmartSpectra-first experience:** The overview and navigation put real signal capture and signal-context insights at the centre. A local check-in requests SDK data after explicit consent and saves only stable readings.
+- **See signals first:** The home screen shows pulse, HRV and breathing rate with a trend line and the difference from the user's own mean. **Measure** is one tap from any screen, and cycle and daily logs sit under **Context**.
+- **See signals across the cycle:** The home screen averages each signal by estimated phase, once a phase has three readings, and highlights today's phase.
+- **Tag a reading with context:** Right after a check-in, the user can add energy, mood, stress and sleep. History shows each reading with that day's context.
 - **Compare readings with a personal mean:** After a check-in, each saved reading is compared with the user's own earlier readings once there are at least five. The SmartSpectra page charts each signal once it has five readings.
 - **Explore signal/context correlations:** A deterministic engine pairs non-demo stable SmartSpectra readings with same-day wellbeing, activity, symptom and optional weight logs. It requires at least 10 paired days, an absolute Pearson coefficient of at least 0.5 and a nominal 95% confidence interval that excludes zero before showing an association.
 - **Explore cycle-aware signal and weight context:** With at least three paired dates in each of two estimated phases across at least two recorded cycles, it can summarize SmartSpectra and user-entered weight averages side by side. This is not an obesity assessment and does not claim that phase or weight affects a signal.
@@ -32,7 +30,7 @@ The current prototype can:
 
 The interesting part isn't simply collecting more data. It's making real SmartSpectra observations the anchor, then giving them context.
 
-For example, a stable pulse observation can be compared with the user's same-day sleep or activity log, or grouped by an estimated cycle phase. These comparisons are local and descriptive; CycleWise does not send the user's context records to Presage.
+For example, a stable pulse observation can be compared with the user's same-day sleep or activity log, or grouped by an estimated cycle phase. These comparisons are local and descriptive; Baseline does not send the user's context records to Presage.
 
 It's about exploring personal patterns, not applying generic rules to everyone—and being honest when there isn't enough real data to show one.
 
@@ -42,7 +40,7 @@ It's about exploring personal patterns, not applying generic rules to everyone�
 
 The try-out can showcase:
 
-1. The SmartSpectra-led overview, signal hub and correlation empty state.
+1. The signals home screen, history and patterns empty state.
 2. The check-in introduction, consent notice and live SmartSpectra session, when a valid server-side Presage API key and local camera are available.
 3. Cycle, symptom, daily wellbeing and fitness logging.
 4. An optional fictional showcase mode clearly marked as DEMO, with no fabricated SmartSpectra values. Demo records are hidden by default and excluded from insights.
@@ -52,27 +50,27 @@ The try-out can showcase:
 
 These screenshots come from the running app. They show either an empty account or the optional demo mode, which has a yellow banner. None of them shows a live SmartSpectra reading.
 
-![CycleWise overview with a Start SmartSpectra button and pulse, HRV and breathing cards that each say No reading](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/overview.png)
+![Baseline home screen with empty pulse, HRV and breathing rate cards above a four-phase cycle view](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/overview.png)
 
-*Overview, empty account: the signal cards stay blank until there is a real reading.*
+*Signals, empty account: the cards stay blank until there is a real reading.*
 
-![SmartSpectra check-in consent step with a data notice, two unticked checkboxes and a disabled Start real check-in button](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/consent.png)
+![SmartSpectra check-in consent step with a data notice, two unticked checkboxes and a disabled Start real check-in button](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/consent.png)
 
 *Consent: the start button stays disabled until the user confirms they are 18 or older and agrees to the notice.*
 
-![My cycle page in demo mode with day 4, an estimated menstrual phase and a December calendar with five logged period days](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/my-cycle.png)
+![My cycle page in demo mode with day 4, an estimated menstrual phase and a December calendar with five logged period days](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/my-cycle.png)
 
 *My cycle, fictional demo data: logged days are solid, and phases are labelled as estimates.*
 
-![Wellbeing page in demo mode with daily check-in and movement forms above the trend charts](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/wellbeing.png)
+![Wellbeing page in demo mode with daily check-in and movement forms above the trend charts](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/wellbeing.png)
 
 *Wellbeing, fictional demo data: the daily context that sits alongside the signals.*
 
-![Settings page in demo mode with JSON and CSV export buttons and a button to exit the demo and remove its data](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/settings.png)
+![Settings page in demo mode with JSON and CSV export buttons and a button to exit the demo and remove its data](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/settings.png)
 
 *Settings: export records, or leave demo mode and remove its data.*
 
-### Run CycleWise locally
+### Run Baseline locally
 
 1. Install Node.js 22.12 or a newer LTS release and clone the project.
 2. From the project directory, install dependencies with `npm install`.
@@ -84,35 +82,35 @@ These screenshots come from the running app. They show either an empty account o
 
 I started the API and frontend locally, confirmed that all eight routed screens render in an empty-account smoke test, and checked that each route serves successfully. The local API health and SmartSpectra configuration/platform status also responded successfully. The automated session tests use a mocked SDK. I did not start a live camera session; that requires the user's explicit consent and camera permission on the capture machine.
 
-**Important:** this is a local single-user try-out, not a hosted production service. The official Node SDK runs in the local API process and captures from a camera attached to that machine; it is not a browser-camera integration for remote users. The Presage API key stays server-side. Telemetry summaries are disabled, but Presage's current policy says the SDK automatically sends derived measurements and session metadata for AI Insights involving Anthropic; that cannot be disabled. CycleWise does not show the Insight responses or send cycle/symptom context. Read [PRIVACY.md](https://github.com/ujjavala/cycle-wise/blob/main/PRIVACY.md) before trying a real session.
+**Important:** this is a local single-user try-out, not a hosted production service. The official Node SDK runs in the local API process and captures from a camera attached to that machine; it is not a browser-camera integration for remote users. The Presage API key stays server-side. Telemetry summaries are disabled, but Presage's current policy says the SDK automatically sends derived measurements and session metadata for AI Insights involving Anthropic; that cannot be disabled. Baseline does not show the Insight responses or send cycle/symptom context. Read [PRIVACY.md](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) before trying a real session.
 
 ## Code
 
-**GitHub repository:** [github.com/ujjavala/cycle-wise](https://github.com/ujjavala/cycle-wise)
+**GitHub repository:** [github.com/ujjavala/baseline-signals](https://github.com/ujjavala/baseline-signals)
 
 The repository includes the application source code, setup instructions, technical architecture, privacy notes and a local run guide.
 
 ## How It Responds to Human Signals
 
-Presage SmartSpectra is the core of CycleWise, not an add-on to period tracking. The overview leads with real signal capture and a SmartSpectra signal hub; the dedicated SmartSpectra page owns measurement status and signal education; and Insights leads with **SmartSpectra × cycle × your context**.
+Presage SmartSpectra is the core of Baseline, not an add-on to period tracking. The home screen leads with the three measured signals; History keeps every reading with its same-day context; and Patterns leads with **SmartSpectra × cycle × your context**.
 
 The app now supports real pulse, HRV (RMSSD) and breathing-rate signals from the documented SmartSpectra SDK. Values appear only when returned by an actual consented SDK session; the app never fills empty states with invented readings.
 
-![SmartSpectra page with the SDK version, pulse, HRV and breathing metrics, and an empty observations panel](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/signals.png)
+![Signal history page with the SDK version, pulse, HRV and breathing metrics, and an empty observations panel](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/signals.png)
 
-*The SmartSpectra page before a first check-in, with a plain-language guide to each signal.*
+*Signal history before a first check-in, with a plain-language guide to each signal.*
 
 ### Integrating SmartSpectra
 
-CycleWise integrates Presage's official `@smartspectra/node-sdk` v3.5.0 in the local Express API process. The app uses the documented Node camera lifecycle and requests the SDK's breathing and cardio metric bundles. It maps the documented pulse-rate value to bpm, HRV `rmssd` to ms, and breathing rate to breaths/min, retaining SDK timestamps, stability and confidence. When the user stops and saves, CycleWise keeps the most recent stable reading for each signal, so one session adds at most three readings. The SDK also automatically sends derived measurements to Presage for AI Insights involving Anthropic; this processing cannot be disabled, and CycleWise does not display those responses.
+Baseline integrates Presage's official `@smartspectra/node-sdk` v3.5.0 in the local Express API process. The app uses the documented Node camera lifecycle and requests the SDK's breathing and cardio metric bundles. It maps the documented pulse-rate value to bpm, HRV `rmssd` to ms, and breathing rate to breaths/min, retaining SDK timestamps, stability and confidence. When the user stops and saves, Baseline keeps the most recent stable reading for each signal, so one session adds at most three readings. The SDK also automatically sends derived measurements to Presage for AI Insights involving Anthropic; this processing cannot be disabled, and Baseline does not display those responses.
 
 The try-out flow is:
 
 1. The user opens the SmartSpectra check-in deliberately; no camera is opened on page load.
-2. CycleWise presents the capture, external-processing and storage notice, then requires explicit consent.
+2. Baseline presents the capture, external-processing and storage notice, then requires explicit consent.
 3. The local API loads `PRESAGE_API_KEY` from its server environment and keeps it out of browser code. The user must confirm they are 18 or older and consent to the SDK's automatic AI Insight processing.
 4. The Node SDK captures from the machine running the local API, displays live returned samples and validation hints, and stops on save, cancel, leaving the page, process shutdown or a two-minute limit. At the limit the camera stops, and the user can still save or discard the stable readings.
-5. A results screen shows the saved readings, compares each with the user's own mean once five earlier readings of that metric exist, and links to context logging and Insights.
+5. A results screen shows the saved readings, compares each with the user's own mean once five earlier readings of that metric exist, offers a quick context tag, and links to context logging and Insights.
 6. The general record API rejects client-submitted measurements; only validated SDK session results can be persisted.
 
 This is not a browser-camera or hosted service integration. A remote deployment would capture from the server's camera rather than the remote user's device, so production web use needs a separately designed supported capture architecture. The package is proprietary and subject to Presage's Terms of Service; verify redistribution and commercial-use rights before shipping.
@@ -123,19 +121,19 @@ The core product idea is connecting **real SmartSpectra observations** with the 
 
 The engine requires at least ten paired days, an absolute Pearson correlation of at least 0.5 and a nominal 95% Fisher z interval excluding zero before showing a descriptive association. It reports the coefficient, interval, sample count and limitations, and excludes demo readings. The interval is not adjusted for cycle phase, time trends, repeated-day dependence or multiple comparisons; it is not a percentage probability that a relationship is true. The UI does not treat missing logs as zero. An association means only that values moved together in this person's recorded sample—not that one caused the other or that the pattern predicts future readings.
 
-![Insights page with no readings yet, a note that correlations need at least ten paired days, and a disabled Explain correlations button](https://raw.githubusercontent.com/ujjavala/cycle-wise/main/docs/screenshots/insights.png)
+![Insights page with no readings yet, a note that correlations need at least ten paired days, and a disabled Explain correlations button](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/insights.png)
 
 *Insights with no readings: no pattern is shown, and the AI explanation stays disabled.*
 
-An optional **Explain correlations** action uses Chrome's built-in Gemini Nano Prompt API when available. It receives only aggregate signal/context labels, correlation coefficients, intervals and paired-day counts, and returns a short plain-language explanation. CycleWise discards the response if it contains numbers or wording about diagnosis, causes, predictions or advice. That feature does not call a CycleWise cloud AI service; model availability depends on Chrome and device requirements, and Chrome may download the model. This is distinct from SmartSpectra's automatic vendor AI processing: real SDK sessions still send derived measurements and metadata to Presage for Insights involving Anthropic, as described in the consent and privacy sections.
+An optional **Explain correlations** action uses Chrome's built-in Gemini Nano Prompt API when available. It receives only aggregate signal/context labels, correlation coefficients, intervals and paired-day counts, and returns a short plain-language explanation. Baseline discards the response if it contains numbers or wording about diagnosis, causes, predictions or advice. That feature does not call a Baseline cloud AI service; model availability depends on Chrome and device requirements, and Chrome may download the model. This is distinct from SmartSpectra's automatic vendor AI processing: real SDK sessions still send derived measurements and metadata to Presage for Insights involving Anthropic, as described in the consent and privacy sections.
 
-SmartSpectra comparisons appear only after real stable readings and enough paired context have been recorded. A single pulse or HRV observation is not a diagnosis. CycleWise does not infer cardiovascular disease, blood pressure, glucose, PCOS, insulin resistance, obesity or body composition from these records. Weight is user-entered context, never a score or target.
+SmartSpectra comparisons appear only after real stable readings and enough paired context have been recorded. A single pulse or HRV observation is not a diagnosis. Baseline does not infer cardiovascular disease, blood pressure, glucose, PCOS, insulin resistance, obesity or body composition from these records. Weight is user-entered context, never a score or target.
 
 ## Prize Categories
 
 **Best Accessibility or Wellbeing Use**
 
-CycleWise is designed around SmartSpectra as its primary signal source, with menstrual-cycle and everyday wellbeing records adding personal context. The current supported architecture is a consented local Node SDK session attached to the machine running the API.
+Baseline is designed around SmartSpectra as its primary signal source, with menstrual-cycle and everyday wellbeing records adding personal context. The current supported architecture is a consented local Node SDK session attached to the machine running the API.
 
 The problem I'm exploring is that menstrual health, exercise and cardiovascular wellbeing are often treated as separate areas, even though they can be relevant to the same person's experience.
 
@@ -153,24 +151,24 @@ The aim is to make verified wellbeing signals easier to explore in personal cont
 
 ## Consent and Data Handling
 
-SmartSpectra is CycleWise's core signal source. Camera capture is requested by the local SDK only after an adult confirms eligibility, accepts the notice and starts a check-in; no capture begins automatically. Consent is versioned on each saved SDK observation. SDK telemetry summaries are disabled, but Presage says derived measurements and session metadata are automatically sent for AI Insights involving Anthropic; developers cannot disable that processing. CycleWise does not show the resulting Insight responses or send cycle, symptom or wellbeing context to Presage. Presage's policy says camera images/video and face-derived signals stay on-device.
+SmartSpectra is Baseline's core signal source. Camera capture is requested by the local SDK only after an adult confirms eligibility, accepts the notice and starts a check-in; no capture begins automatically. Consent is versioned on each saved SDK observation. SDK telemetry summaries are disabled, but Presage says derived measurements and session metadata are automatically sent for AI Insights involving Anthropic; developers cannot disable that processing. Baseline does not show the resulting Insight responses or send cycle, symptom or wellbeing context to Presage. Presage's policy says camera images/video and face-derived signals stay on-device.
 
 Current data handling:
 
-- Application entries are stored in a local SQLite-format file at `data/cyclewise.sqlite` by default, using sql.js/WASM behind an Express API bound to `127.0.0.1` during development.
+- Application entries are stored in a local SQLite-format file at `data/baseline.sqlite` by default, using sql.js/WASM behind an Express API bound to `127.0.0.1` during development.
 - The app has no user account, cloud sync, analytics service or remote application backend. Fonts are bundled locally.
 - The local API owns the SDK and does not store raw video files. Derived measurements are sent through the SDK's authenticated Presage service for processing and automatic Insights involving Anthropic. SDK telemetry summaries are disabled; review Presage's privacy documentation for vendor-side data handling and retention.
 - JSON and CSV exports are generated in the browser and downloaded locally. Users can delete any individual entry or SmartSpectra reading on its page, and remove demo records or all records in Settings.
 - Local database contents and downloaded exports are not encrypted by this MVP. Anyone with access to the machine/workspace can access the file. Records remain until deleted or the local file/workspace is removed; OS backups are outside app control.
-- CycleWise does not make on-demand requests to a CycleWise cloud AI service. The optional Chrome Gemini Nano explanation is user-triggered and runs on-device over aggregate correlation statistics only; Chrome may download the model. Separately, the SDK automatically generates vendor Insights from derived measurements and sends them to Presage and Anthropic; the app does not display those responses. Demo mode is optional and contains fictional cycle, symptom, wellbeing, activity and weight records, but no SmartSpectra measurements; demo records are hidden by default. User-entered weight is not used to diagnose obesity or body composition.
+- Baseline does not make on-demand requests to a Baseline cloud AI service. The optional Chrome Gemini Nano explanation is user-triggered and runs on-device over aggregate correlation statistics only; Chrome may download the model. Separately, the SDK automatically generates vendor Insights from derived measurements and sends them to Presage and Anthropic; the app does not display those responses. Demo mode is optional and contains fictional cycle, symptom, wellbeing, activity and weight records, but no SmartSpectra measurements; demo records are hidden by default. User-entered weight is not used to diagnose obesity or body composition.
 
-See [PRIVACY.md](https://github.com/ujjavala/cycle-wise/blob/main/PRIVACY.md) for the current full notice. Before distribution, verify the current Presage policies, required user notices/consent, SDK license, and local camera behavior on supported hardware.
+See [PRIVACY.md](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) for the current full notice. Before distribution, verify the current Presage policies, required user notices/consent, SDK license, and local camera behavior on supported hardware.
 
-CycleWise is a general wellbeing application, not a medical device. It does not diagnose conditions, recommend treatments, predict heart attacks or make medical decisions.
+Baseline is a general wellbeing application, not a medical device. It does not diagnose conditions, recommend treatments, predict heart attacks or make medical decisions.
 
 ## Agent Session
 
-I used GitHub Copilot to help build CycleWise.
+I used GitHub Copilot to help build Baseline.
 
 I approached development with a specification-first workflow, breaking the application into smaller phases rather than asking an AI coding assistant to generate everything at once.
 

@@ -11,7 +11,7 @@ function download(filename: string, content: string, type: string) {
 }
 
 export function exportJson(records: StoredRecord[]) {
-  download(`cyclewise-export-${formatISO(new Date(), { representation: 'date' })}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), product: 'CycleWise', records }, null, 2), 'application/json')
+  download(`baseline-export-${formatISO(new Date(), { representation: 'date' })}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), product: 'Baseline', records }, null, 2), 'application/json')
 }
 
 export function exportCsv(records: StoredRecord[]) {
@@ -23,5 +23,5 @@ export function exportCsv(records: StoredRecord[]) {
     const details = Object.entries(data).filter(([key]) => key !== 'date' && key !== 'startDate').map(([key, value]) => `${key}: ${String(value)}`).join('; ')
     rows.push([record.kind, date, details, record.isDemo ? 'yes' : 'no'])
   }
-  download(`cyclewise-export-${formatISO(new Date(), { representation: 'date' })}.csv`, rows.map((row) => row.map(quote).join(',')).join('\n'), 'text/csv;charset=utf-8')
+  download(`baseline-export-${formatISO(new Date(), { representation: 'date' })}.csv`, rows.map((row) => row.map(quote).join(',')).join('\n'), 'text/csv;charset=utf-8')
 }

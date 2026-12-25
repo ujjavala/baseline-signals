@@ -1,6 +1,6 @@
-# CycleWise
+# Baseline
 
-**Your signals, in your cycle and life context.** CycleWise is a SmartSpectra-centered wellbeing app. Real SDK readings are the core signal; user-entered menstrual, symptom, wellbeing, activity and weight records add personal context. It is an exploratory wellbeing tool, not a medical device.
+**Your signals across your cycle.** Baseline is a SmartSpectra-centered women's wellbeing app. Real SDK readings are the core signal; user-entered menstrual, symptom, wellbeing, activity and weight records add personal context. It is an exploratory wellbeing tool, not a medical device.
 
 ## What works
 
@@ -8,8 +8,8 @@
 - Cycle history, cautious phase estimates, deterministic insights, personal charts, JSON/CSV export and deletion.
 - Presage SmartSpectra Node SDK v3.5.0 at the centre of the product. With explicit consent, it captures from a camera attached to the machine running the local API, requests pulse, HRV (RMSSD) and breathing-rate metrics, displays live SDK samples, and saves only stable SDK-returned readings.
 - Personal signal context compares real SmartSpectra readings with estimated menstrual-cycle phases and same-day wellbeing/activity/symptom/weight logs. Correlations require at least 10 paired days, an absolute Pearson coefficient of at least 0.5, and a nominal 95% interval that excludes zero; phase-and-weight averages require at least three paired dates per phase across two recorded cycles.
-- An optional, user-triggered Chrome built-in AI explanation (Gemini Nano) can paraphrase eligible aggregate correlation statistics on-device. It is not available in every browser/device and does not send records to a CycleWise AI service.
-- Weight is context, not a diagnosis: CycleWise does not infer obesity, body composition, or health risk from weight and SmartSpectra readings.
+- An optional, user-triggered Chrome built-in AI explanation (Gemini Nano) can paraphrase eligible aggregate correlation statistics on-device. It is not available in every browser/device and does not send records to a Baseline AI service.
+- Weight is context, not a diagnosis: Baseline does not infer obesity, body composition, or health risk from weight and SmartSpectra readings.
 - Client-submitted/fabricated measurement records are rejected. Measurements are saved only from the server-owned SDK session.
 - Fictional showcase records are optional, clearly marked as DEMO, excluded from normal app reads and insights, and never include fictional SmartSpectra values.
 
@@ -24,13 +24,13 @@ Requires Node.js 22.12 or a newer LTS release. The Presage Node SDK's published 
 5. Stop and save to persist stable samples, then compare them with your personal mean once you have five earlier readings of that metric. Cancelling or leaving the page discards them. The camera stops after two minutes; stable readings then wait in server memory until you save or discard them, start another session or stop the API.
 6. To showcase the UI with fictional cycle/wellbeing history, choose **Settings → Try the demo**. Demo records are opt-in and are removed via **Exit demo and remove its data**.
 
-The API key is loaded server-side only. CycleWise disables SDK telemetry summaries (`enableTelemetry: false`); this does not disable authentication, model processing, or the SDK's automatic AI Insights. Presage says those Insights send derived measurements and session metadata to Presage and involve Anthropic; this cannot be disabled. SmartSpectra is for adults 18+. See [PRIVACY.md](PRIVACY.md) before starting a measurement.
+The API key is loaded server-side only. Baseline disables SDK telemetry summaries (`enableTelemetry: false`); this does not disable authentication, model processing, or the SDK's automatic AI Insights. Presage says those Insights send derived measurements and session metadata to Presage and involve Anthropic; this cannot be disabled. SmartSpectra is for adults 18+. See [PRIVACY.md](PRIVACY.md) before starting a measurement.
 
-CycleWise's optional Chrome built-in AI explanation is a separate, local feature: it only receives aggregate correlation statistics after the user asks for an explanation. Chrome may need to download Gemini Nano first; browser/device requirements apply. The SmartSpectra SDK's separate automatic Presage/Anthropic processing still occurs for real measurement sessions.
+Baseline's optional Chrome built-in AI explanation is a separate, local feature: it only receives aggregate correlation statistics after the user asks for an explanation. Chrome may need to download Gemini Nano first; browser/device requirements apply. The SmartSpectra SDK's separate automatic Presage/Anthropic processing still occurs for real measurement sessions.
 
 ## Architecture
 
-React, TypeScript, Vite, Tailwind CSS, React Router and Zustand power the browser app. Express and Zod provide the local API. A sql.js/WASM SQLite file persists data at `data/cyclewise.sqlite` by default (or `CYCLEWISE_DB_PATH`). SmartSpectra runs in the Node API process using the official `@smartspectra/node-sdk` package; raw measurement input is never accepted from the browser.
+React, TypeScript, Vite, Tailwind CSS, React Router and Zustand power the browser app. Express and Zod provide the local API. A sql.js/WASM SQLite file persists data at `data/baseline.sqlite` by default (or `BASELINE_DB_PATH`). SmartSpectra runs in the Node API process using the official `@smartspectra/node-sdk` package; raw measurement input is never accepted from the browser.
 
 ## Checks
 

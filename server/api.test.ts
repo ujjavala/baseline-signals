@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const tempDirectory = mkdtempSync(join(tmpdir(), 'cyclewise-test-'))
-process.env.CYCLEWISE_DB_PATH = join(tempDirectory, 'test.sqlite')
+const tempDirectory = mkdtempSync(join(tmpdir(), 'baseline-test-'))
+process.env.BASELINE_DB_PATH = join(tempDirectory, 'test.sqlite')
 process.env.NODE_ENV = 'test'
 let app: import('express').Express
 let closeDatabase: () => void

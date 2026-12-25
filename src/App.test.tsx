@@ -18,10 +18,10 @@ it('renders every routed screen with an empty local account', async () => {
   }))
 
   const screens = [
-    ['/', 'Signals, in context'],
+    ['/', 'Your signals across your cycle'],
     ['/my-cycle', 'Your cycle, your way'],
     ['/wellbeing', 'Notice what matters to you'],
-    ['/heart-health', 'Signals, in context'],
+    ['/heart-health', 'Signal history'],
     ['/insights', 'Your patterns, gently'],
     ['/check-in', 'Your SmartSpectra check-in'],
     ['/reports', 'Your wellbeing records'],

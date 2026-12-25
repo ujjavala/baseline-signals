@@ -66,7 +66,7 @@ app.get('/api/health', (_request, response) => response.json({ ok: true }))
 
 if (process.env.NODE_ENV !== 'test') {
   const port = Number(process.env.API_PORT ?? 4174)
-  void recordsRepository.ready.then(() => app.listen(port, '127.0.0.1', () => console.info(`CycleWise local API listening on 127.0.0.1:${port}`)))
+  void recordsRepository.ready.then(() => app.listen(port, '127.0.0.1', () => console.info(`Baseline local API listening on 127.0.0.1:${port}`)))
 }
 process.on('SIGINT', () => { void smartSpectraService.shutdown().finally(() => { recordsRepository.close(); process.exit(0) }) })
 process.on('SIGTERM', () => { void smartSpectraService.shutdown().finally(() => { recordsRepository.close(); process.exit(0) }) })

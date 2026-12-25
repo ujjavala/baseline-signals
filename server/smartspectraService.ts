@@ -170,7 +170,7 @@ export const smartSpectraService = {
             if (sample.stable) session!.stable.set(sample.metric, sample)
           }
         } catch {
-          session!.error = 'SmartSpectra returned a reading CycleWise could not decode.'
+          session!.error = 'SmartSpectra returned a reading Baseline could not decode.'
         }
       })
       sdk.on('validationStatus', (_code, _timestampUs, hint) => { session!.validationHint = hint || null })

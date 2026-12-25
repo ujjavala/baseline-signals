@@ -9,12 +9,15 @@ import { cn } from '../lib/utils'
 import { useRecords } from '../stores/records'
 import { Button } from './ui'
 
-const navigation = [
-  { label: 'Overview', to: '/', icon: House },
-  { label: 'SmartSpectra', to: '/heart-health', icon: HeartPulse },
-  { label: 'My cycle', to: '/my-cycle', icon: CalendarDays },
-  { label: 'Wellbeing', to: '/wellbeing', icon: Activity },
-  { label: 'Insights', to: '/insights', icon: Lightbulb },
+const signalNavigation = [
+  { label: 'Signals', to: '/', icon: House },
+  { label: 'Measure', to: '/check-in', icon: Camera },
+  { label: 'History', to: '/heart-health', icon: HeartPulse },
+  { label: 'Patterns', to: '/insights', icon: Lightbulb },
+]
+const contextNavigation = [
+  { label: 'Cycle', to: '/my-cycle', icon: CalendarDays },
+  { label: 'Daily log', to: '/wellbeing', icon: Activity },
   { label: 'Reports', to: '/reports', icon: FileText },
 ]
 
@@ -25,7 +28,7 @@ export function AppLayout() {
     <div className="min-h-screen bg-[var(--background)] text-[var(--ink)]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-[var(--line)] bg-white px-5 py-7 lg:flex">
         <Brand />
-        <p className="mb-3 mt-12 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Your space</p>
+        <p className="mb-3 mt-12 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">SmartSpectra</p>
         <Navigation />
         <div className="mt-auto">
           <div className="mb-5 rounded-2xl bg-[var(--surface-soft)] p-4">
@@ -33,7 +36,7 @@ export function AppLayout() {
             <p className="text-xs leading-relaxed text-[var(--muted)]">SmartSpectra powers your signal insights. Camera capture starts only after you consent.</p>
           </div>
           <NavLink to="/settings" className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active')}><Settings size={18} strokeWidth={1.8} />Settings</NavLink>
-          <p className="mt-6 px-3 text-[10px] text-[var(--muted)]">CycleWise · A little more in tune</p>
+          <p className="mt-6 px-3 text-[10px] text-[var(--muted)]">Baseline · Your signals across your cycle</p>
         </div>
       </aside>
 
@@ -43,10 +46,9 @@ export function AppLayout() {
             <Button variant="ghost" size="icon" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</Button>
             <Brand compact />
           </div>
-          <p className="hidden text-sm text-[var(--muted)] lg:block">Signals, with your story around them</p>
+          <p className="hidden text-sm text-[var(--muted)] lg:block">Camera-measured signals, powered by Presage SmartSpectra</p>
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden text-xs text-[var(--muted)] sm:inline">A private space, just for you</span>
-            <div className="flex size-9 items-center justify-center rounded-full bg-[var(--peach-soft)] text-xs font-bold text-[#9A6749]" aria-label="Your profile">CW</div>
+            <Button asChild size="sm"><NavLink to="/check-in"><Camera size={14} />Measure</NavLink></Button>
           </div>
         </header>
         {hasDemo && <div role="status" className="border-b border-[#F0DDB4] bg-[#FFF7E5] px-5 py-2 text-center text-[11px] font-medium text-[#745C25] sm:px-8 lg:px-10">Fictional demo data is displayed on this page. Demo entries are marked and can be removed in Settings.</div>}
@@ -54,7 +56,7 @@ export function AppLayout() {
         {menuOpen && <button type="button" className="fixed inset-0 z-20 cursor-default bg-black/20 lg:hidden" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
         <aside className={cn('fixed inset-y-0 left-0 z-30 flex w-[280px] flex-col bg-white px-5 py-7 shadow-xl transition-transform lg:hidden', menuOpen ? 'translate-x-0' : '-translate-x-full')}>
           <div className="flex items-center justify-between"><Brand compact /><Button variant="ghost" size="icon" aria-label="Close navigation" onClick={() => setMenuOpen(false)}><X size={19} /></Button></div>
-          <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Your space</p>
+          <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">SmartSpectra</p>
           <Navigation onNavigate={() => setMenuOpen(false)} />
           <NavLink to="/settings" onClick={() => setMenuOpen(false)} className="nav-item mt-auto"><Settings size={18} />Settings</NavLink>
         </aside>
@@ -68,19 +70,18 @@ export function AppLayout() {
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
-  return <NavLink to="/" className="flex items-center gap-3" aria-label="CycleWise home">
+  return <NavLink to="/" className="flex items-center gap-3" aria-label="Baseline home">
     <span className="flex size-10 items-center justify-center rounded-[14px] bg-[var(--primary)] text-white"><HeartPulse size={21} strokeWidth={1.8} /></span>
-    <span className={cn('font-heading text-lg font-bold tracking-tight text-[var(--ink)]', compact && 'text-base')}>cyclewise<span className="text-[var(--primary)]">.</span></span>
+    <span className={cn('font-heading text-lg font-bold tracking-tight text-[var(--ink)]', compact && 'text-base')}>baseline<span className="text-[var(--primary)]">.</span></span>
   </NavLink>
 }
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+  const links = (items: typeof signalNavigation) => items.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} onClick={onNavigate} className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active')}><Icon size={18} strokeWidth={1.8} />{label}</NavLink>)
   return <nav aria-label="Main navigation" className="space-y-1">
-    {navigation.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} onClick={onNavigate} className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active')}>
-      <Icon size={18} strokeWidth={1.8} />{label}
-      {label === 'Overview' && <span className="ml-auto size-1.5 rounded-full bg-[var(--rose)]" />}
-    </NavLink>)}
-    <NavLink to="/check-in" onClick={onNavigate} className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active')}><Camera size={18} strokeWidth={1.8} />SmartSpectra check-in</NavLink>
+    {links(signalNavigation)}
+    <p className="px-3 pb-2 pt-6 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Context</p>
+    {links(contextNavigation)}
   </nav>
 }
 

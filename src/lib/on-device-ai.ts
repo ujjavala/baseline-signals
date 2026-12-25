@@ -82,7 +82,7 @@ export async function explainCorrelationsOnDevice(
     const summary = parsed.summary.trim()
     if (!summary || summary.length > 420) throw new Error('The on-device model returned an invalid response.')
     if (/\d|\b(?:diagnos\w*|obes\w*|disease|disorder|body composition|health risk|treatment|medication|medical advice|should|recommend\w*|predict\w*|caus\w*|because|therefore)\b/i.test(summary)) {
-      throw new Error('The on-device model returned wording that CycleWise will not display. Review the deterministic statistics above instead.')
+      throw new Error('The on-device model returned wording that Baseline will not display. Review the deterministic statistics above instead.')
     }
     return summary
   } finally {

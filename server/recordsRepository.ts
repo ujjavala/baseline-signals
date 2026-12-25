@@ -6,7 +6,7 @@ import type { RecordKind } from '../src/types'
 
 export type RepositoryRecord = { id: string; kind: RecordKind; data: unknown; createdAt: string; isDemo: boolean }
 const require = createRequire(import.meta.url)
-const dbPath = resolve(process.env.CYCLEWISE_DB_PATH ?? 'data/cyclewise.sqlite')
+const dbPath = resolve(process.env.BASELINE_DB_PATH ?? 'data/baseline.sqlite')
 mkdirSync(dirname(dbPath), { recursive: true })
 let db: Database | undefined
 

@@ -29,7 +29,7 @@ export function OnDeviceSummary({ insights }: { insights: SignalContextInsight[]
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={15} />Optional on-device explanation</h3>
-        <p className="mt-1 max-w-2xl text-xs leading-5 text-[var(--muted)]">Google Gemini Nano can explain the aggregate correlation results in supported Chrome browsers. This optional step runs locally; no raw records or prompts are sent to CycleWise or a cloud AI service.</p>
+        <p className="mt-1 max-w-2xl text-xs leading-5 text-[var(--muted)]">Google Gemini Nano can explain the aggregate correlation results in supported Chrome browsers. This optional step runs locally; no raw records or prompts are sent to Baseline or a cloud AI service.</p>
       </div>
       <Button type="button" size="sm" variant="outline" disabled={busy || correlations.length === 0} onClick={handleExplain}>
         {busy ? 'Working…' : 'Explain correlations'}
