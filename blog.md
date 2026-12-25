@@ -4,33 +4,20 @@
 
 ## What I Built
 
-Period apps know where you are in your cycle, but not what your body is doing. A pulse reading tells you what your body is doing, but not where you are in your cycle. On its own, it's just a number.
+Cycle apps help you follow dates. A pulse reading gives you a different kind of information, but on its own it's just a number. I built **Baseline** to put those views side by side: camera-based pulse, HRV and breathing, read against your own history and estimated cycle phase.
 
-**Baseline** puts the two together. Presage SmartSpectra measures pulse, HRV and breathing rate from a camera, and Baseline compares each reading with your own history and your estimated cycle phase. It is not a period calendar with a camera button added on: the signals come first, and the cycle helps you read them.
+You can also log symptoms, sleep, energy, mood, stress and activity. EDA Proxy, face-expression estimates and a relative arterial waveform are optional; they are not needed for the core check-in. Readings come from the consented Presage SmartSpectra SDK—Baseline doesn't invent them.
 
-Baseline is a women's wellbeing web app. Symptoms, weight, activity and daily wellbeing add further context. A consented local session uses the official Presage Node SDK to capture real camera-based pulse, HRV and breathing-rate samples; Baseline does not fabricate measurements.
+Today, Baseline lets you:
 
-The current prototype can:
+- Track periods and symptoms, and add everyday wellbeing or activity notes.
+- Compare saved signals with your own history and estimated cycle phases.
+- See a tentative pattern when at least two core signals move outside your recent range; EDA and face scores don't drive it.
+- Explore signal/context associations after enough real readings and notes have accumulated.
+- Ask Gemini Nano for an optional, on-device explanation of eligible aggregate correlations.
+- Export or delete your local records, and try the app with clearly marked demo data.
 
-- **Track a menstrual cycle:** Record periods, see estimated cycle phases and keep a history of previous cycles.
-- **Log symptoms:** Track cramps, fatigue, bloating, headaches, mood changes and other symptoms.
-- **Understand daily wellbeing:** Record energy, mood, sleep and stress.
-- **Track physical activity:** Log workouts and explore how activity patterns vary across different cycle phases.
-- **See signals first:** The home screen shows pulse, HRV and breathing rate with a trend line and the difference from the user's own mean. **Measure** is one tap from any screen, and cycle and daily logs sit under **Context**.
-- **See signals across the cycle:** The home screen averages each signal by estimated phase, once a phase has three readings, and highlights today's phase.
-- **Tag a reading with context:** Right after a check-in, the user can add energy, mood, stress and sleep. History shows each reading with that day's context.
-- **Compare readings with a personal mean:** After a check-in, each saved reading is compared with the user's own earlier readings once there are at least five. The SmartSpectra page charts each signal once it has five readings, on the History page.
-- **Explore signal/context correlations:** A deterministic engine pairs non-demo stable SmartSpectra readings with same-day wellbeing, activity, symptom and optional weight logs. It requires at least 10 paired days, an absolute Pearson coefficient of at least 0.5 and a nominal 95% confidence interval that excludes zero before showing an association.
-- **Explore cycle-aware signal and weight context:** With at least three paired dates in each of two estimated phases across at least two recorded cycles, it can summarize SmartSpectra and user-entered weight averages side by side. This is not an obesity assessment and does not claim that phase or weight affects a signal.
-- **Notice repeated symptoms:** With at least four recorded period starts, Insights can point out a symptom logged late in at least two of the last three completed cycles.
-- **Ask for a local AI explanation:** In supported Chrome browsers, the user can ask built-in Gemini Nano to paraphrase eligible aggregate correlation statistics on-device. Raw records and notes are not sent to this feature; browser and device requirements apply, and Chrome may download the model first.
-- **Keep control of records:** Use a local API and SQLite storage, fictional demo records for non-SmartSpectra data, JSON/CSV export and deletion.
-
-The interesting part isn't simply collecting more data. It's making real SmartSpectra observations the anchor, then giving them context.
-
-For example, a stable pulse observation can be compared with the user's same-day sleep or activity log, or grouped by an estimated cycle phase. These comparisons are local and descriptive; Baseline does not send the user's context records to Presage.
-
-It's about exploring personal patterns, not applying generic rules to everyone—and being honest when there isn't enough real data to show one.
+The idea is simple: give real measurements some personal context, without telling anyone what they should feel or treating an early pattern as a diagnosis.
 
 ## Demo
 
@@ -38,55 +25,53 @@ It's about exploring personal patterns, not applying generic rules to everyone�
 
 ### Screens from the app
 
-These screenshots come from the running app. They show either an empty account or the optional demo mode, which has a yellow banner. None of them shows a live SmartSpectra reading.
+These are screenshots of an empty account or the optional demo mode (marked with a yellow banner). None shows a live SmartSpectra reading.
 
 ![Baseline home screen with empty pulse, HRV and breathing rate cards above a four-phase cycle view](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/overview.png)
 
-*Signals, empty account: the cards stay blank until there is a real reading.*
+*An empty account: signal cards wait for a real reading.*
 
-![SmartSpectra check-in consent step with a data notice, two unticked checkboxes and a disabled Start real check-in button](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/consent.png)
+![Earlier SmartSpectra check-in consent screenshot with a data notice, required consent checkboxes and a disabled Start real check-in button](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/consent.png)
 
-*Consent: the start button stays disabled until the user confirms they are 18 or older and agrees to the notice.*
+*Consent: the required checks gate capture. The current screen also has separate optional signal controls.*
 
 ![My cycle page in demo mode with day 4, an estimated menstrual phase and a December calendar with five logged period days](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/my-cycle.png)
 
-*My cycle, fictional demo data: logged days are solid, and phases are labelled as estimates.*
+*My cycle, demo data: logged days are solid; phases are estimates.*
 
 ![Wellbeing page in demo mode with daily check-in and movement forms above the trend charts](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/wellbeing.png)
 
-*Wellbeing, fictional demo data: the daily context that sits alongside the signals.*
+*Wellbeing, demo data: the context that sits alongside signals.*
 
 ![Settings page in demo mode with JSON and CSV export buttons and a button to exit the demo and remove its data](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/settings.png)
 
-*Settings: export records, or leave demo mode and remove its data.*
+*Settings: export records or remove demo data.*
 
 ## Code
 
 **GitHub repository:** [github.com/ujjavala/baseline-signals](https://github.com/ujjavala/baseline-signals)
 
-The repository includes the source code, setup instructions, architecture and privacy notes.
+The repository includes the app, setup instructions and privacy notes.
 
 ### Run Baseline locally
 
-1. Install Node.js 22.12 or a newer LTS release and clone the project.
-2. From the project directory, install dependencies with `npm install`.
-3. Copy `.env.example` to `.env` and set `PRESAGE_API_KEY` using a key from your Presage account. Keep it server-side; never add a `VITE_` prefix or paste the key into browser code.
-4. Start both the local API and Vite frontend with `npm run dev`. Open the URL printed by Vite (normally `http://localhost:5173`; if that port is occupied, Vite selects another). The API listens on `127.0.0.1:4174`.
-5. To collect a real reading, the machine running the API needs a supported OS/CPU, an available camera, OS camera permission, a valid key and network access. The user must be 18 or older and explicitly consent before starting a session. The Node SDK captures from the API host, not from a remote browser.
-6. To demonstrate the interface without running a measurement, open **Settings → Try the demo**. Demo history is fictional, stays excluded until opted in and contains no SmartSpectra readings.
-7. Run the project checks with `npm run typecheck`, `npm test`, `npm run lint` and `npm run build`.
+1. Install Node.js 22.12 or newer, clone the repository and run `npm install`.
+2. Copy `.env.example` to `.env` and add your Presage key as `PRESAGE_API_KEY`. Keep it server-side; never use a `VITE_` prefix.
+3. Run `npm run dev`. Open the Vite URL; the local API listens on `127.0.0.1:4174`.
+4. For a real check-in, use a supported computer with a camera, network access and a key authorized for the requested metrics. The API machine—not a remote browser—captures video. Users must be 18+ and consent before capture.
+5. To explore without a camera session, choose **Settings → Try the demo**. Demo records are fictional and contain no SmartSpectra readings.
 
-I started the API and frontend locally, confirmed that all eight routed screens render in an empty-account smoke test, and checked that each route serves successfully. The local API health and SmartSpectra configuration/platform status also responded successfully. The automated session tests use a mocked SDK. I did not start a live camera session; that requires the user's explicit consent and camera permission on the capture machine.
+Run the checks with `npm run typecheck`, `npm test`, `npm run lint` and `npm run build`.
 
-**Important:** this is a local single-user try-out, not a hosted production service. The official Node SDK runs in the local API process and captures from a camera attached to that machine; it is not a browser-camera integration for remote users. The Presage API key stays server-side. Telemetry summaries are disabled, but Presage's current policy says the SDK automatically sends derived measurements and session metadata for AI Insights involving Anthropic; that cannot be disabled. Baseline does not show the Insight responses or send cycle/symptom context. Read [PRIVACY.md](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) before trying a real session.
+I checked the app routes and local API. Tests use a mocked SDK; I haven't run a live camera session.
+
+This is a local, single-user prototype—not a hosted service. Review the [privacy notice](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) before trying a real session. Presage's SDK is proprietary; check its current terms before distributing the app.
 
 ## How It Responds to Human Signals
 
-Presage SmartSpectra is the core of Baseline, not an add-on to period tracking. The home screen leads with the three measured signals; History keeps every reading with its same-day context; and Patterns leads with **SmartSpectra × cycle × your context**.
+Baseline starts with measurements, then lets cycle and everyday context add meaning. It doesn't fill empty states with sample readings or tell users what a signal means for everyone.
 
-The app now supports real pulse, HRV (RMSSD) and breathing-rate signals from the documented SmartSpectra SDK. Values appear only when returned by an actual consented SDK session; the app never fills empty states with invented readings.
-
-**In real time:** during a session the screen updates every second with the samples the SDK returns and its positioning hints, so the user can adjust while being measured. The camera stops after two minutes at most. Once saved, the readings update the home screen, the phase averages and the comparison with the user's own mean.
+The pattern card is deliberately modest: it needs 10 earlier days of stable data for a signal, and at least two of pulse, HRV and breathing must move beyond the user's recent range in the same direction. Two agreeing signals make a tentative pattern; three make it more consistent. EDA, expressions and waveforms are excluded. This is not a mood, mental-health or medical assessment, and SDK confidence is not a probability that a result is correct.
 
 ![Signal history page with the SDK version, pulse, HRV and breathing metrics, and an empty observations panel](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/signals.png)
 
@@ -94,69 +79,41 @@ The app now supports real pulse, HRV (RMSSD) and breathing-rate signals from the
 
 ### Integrating SmartSpectra
 
-Baseline integrates Presage's official `@smartspectra/node-sdk` v3.5.0 in the local Express API process. The app uses the documented Node camera lifecycle and requests the SDK's breathing and cardio metric bundles. It maps the documented pulse-rate value to bpm, HRV `rmssd` to ms, and breathing rate to breaths/min, retaining SDK timestamps, stability and confidence. When the user stops and saves, Baseline keeps the most recent stable reading for each signal, so one session adds at most three readings. The SDK also automatically sends derived measurements to Presage for AI Insights involving Anthropic; this processing cannot be disabled, and Baseline does not display those responses.
+By default, the SDK requests pulse, HRV and breathing. HRV stores RMSSD, plus mean NN, SDNN and Baevsky's autonomic-balance index when available. Chest and abdomen breathing traces are shown live by default. These extra measurements each have their own opt-in:
 
-The try-out flow is:
+- **EDA Proxy:** may take over 35 seconds to appear; Presage doesn't document its unit. It reflects autonomic activity, not a specific emotion or cause.
+- **Arterial waveform:** relative and unitless—not a blood-pressure reading. Shown live and not saved.
+- **Facial expressions:** only the documented categories are requested: angry, contempt, disgust, fear, happy, neutral, sad and surprise. “Frown” isn't a category. Scores stay on-device for the session; they aren't saved or treated as feelings.
 
-1. The user opens the SmartSpectra check-in deliberately; no camera is opened on page load.
-2. Baseline presents the capture, external-processing and storage notice, then requires explicit consent.
-3. The local API loads `PRESAGE_API_KEY` from its server environment and keeps it out of browser code. The user must confirm they are 18 or older and consent to the SDK's automatic AI Insight processing.
-4. The Node SDK captures from the machine running the local API, displays live returned samples and validation hints, and stops on save, cancel, leaving the page, process shutdown or a two-minute limit. At the limit the camera stops, and the user can still save or discard the stable readings.
-5. A results screen shows the saved readings, compares each with the user's own mean once five earlier readings of that metric exist, offers a quick context tag, and links to context logging and Insights.
-6. The general record API rejects client-submitted measurements; only validated SDK session results can be persisted.
+Only stable pulse, HRV, breathing-rate and opted-in EDA readings are saved in a regular check-in; waveforms and face scores are discarded when the session ends. Paced-breathing sessions save nothing. The SDK also sends requested derived measurements and session metadata to Presage for automatic Insights involving Anthropic; this can't be disabled. Baseline doesn't show those Insights or send cycle and wellbeing logs.
 
-This is not a browser-camera or hosted service integration. A remote deployment would capture from the server's camera rather than the remote user's device, so production web use needs a separately designed supported capture architecture. The package is proprietary and subject to Presage's Terms of Service; verify redistribution and commercial-use rights before shipping.
+The integration follows Presage's [Node API reference](https://presagetech.com/docs/smartspectra-sdk/nodejs/api-reference), [metrics guide](https://presagetech.com/docs/smartspectra-sdk/nodejs/metrics), [data types](https://presagetech.com/docs/smartspectra-sdk/data-types) and [measurement-quality guide](https://presagetech.com/docs/smartspectra-sdk/measurement-quality). The SDK runs in the local API process, requires consent, and stops at two minutes. It captures from the API machine, not the browser user's computer.
 
 ### From signals to context
 
-The core product idea is connecting **real SmartSpectra observations** with the information users choose to record. The signal engine pairs stable, non-demo measurements by local calendar day with logged energy, mood, sleep, stress, activity minutes, symptom intensity and weight. Where period history exists, it compares average readings between estimated cycle phases that each have at least three readings; with repeated records across multiple cycles, it can show signal and weight averages side by side for phases.
-
-The engine requires at least ten paired days, an absolute Pearson correlation of at least 0.5 and a nominal 95% Fisher z interval excluding zero before showing a descriptive association. It reports the coefficient, interval, sample count and limitations, and excludes demo readings. The interval is not adjusted for cycle phase, time trends, repeated-day dependence or multiple comparisons; it is not a percentage probability that a relationship is true. The UI does not treat missing logs as zero. An association means only that values moved together in this person's recorded sample—not that one caused the other or that the pattern predicts future readings.
+Baseline compares stable, non-demo readings with the context people choose to log. It waits for at least 10 matched days, an absolute correlation of at least 0.5, and a nominal 95% interval that excludes zero before showing an association. That's a description of these records—not evidence of cause or a forecast. The calculation doesn't adjust for cycle phase, time trends, repeated observations or multiple comparisons. Phase summaries need three readings; cycle-and-weight comparisons need three paired dates per phase across at least two cycles.
 
 ![Insights page with no readings yet, a note that correlations need at least ten paired days, and a disabled Explain correlations button](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/insights.png)
 
 *Insights with no readings: no pattern is shown, and the AI explanation stays disabled.*
 
-An optional **Explain correlations** action uses Chrome's built-in Gemini Nano Prompt API when available. It receives only aggregate signal/context labels, correlation coefficients, intervals and paired-day counts, and returns a short plain-language explanation. Baseline discards the response if it contains numbers or wording about diagnosis, causes, predictions or advice. That feature does not call a Baseline cloud AI service; model availability depends on Chrome and device requirements, and Chrome may download the model. This is distinct from SmartSpectra's automatic vendor AI processing: real SDK sessions still send derived measurements and metadata to Presage for Insights involving Anthropic, as described in the consent and privacy sections.
-
-SmartSpectra comparisons appear only after real stable readings and enough paired context have been recorded. A single pulse or HRV observation is not a diagnosis. Baseline does not infer cardiovascular disease, blood pressure, glucose, PCOS, insulin resistance, obesity or body composition from these records. Weight is user-entered context, never a score or target.
+If Chrome supports Gemini Nano, **Explain correlations** can paraphrase eligible aggregate results on-device. It doesn't receive raw records or notes. This is separate from the SDK's automatic Presage/Anthropic processing.
 
 ## Prize Categories
 
 **Best Accessibility or Wellbeing Use**
 
-Baseline is for adults who menstruate and want to understand their own pulse, HRV and breathing rate across their cycle, without being told what is "normal".
-
-Baseline is designed around SmartSpectra as its primary signal source, with menstrual-cycle and everyday wellbeing records adding personal context. The current supported architecture is a consented local Node SDK session attached to the machine running the API.
-
-The problem I'm exploring is that menstrual health, exercise and cardiovascular wellbeing are often treated as separate areas, even though they can be relevant to the same person's experience.
-
-I wanted to build something that brings these observations together without overwhelming users with medical terminology or generic health advice.
-
-A few design decisions guide the experience:
-
-- **User-controlled tracking:** Users choose what they want to record. Weight tracking is optional.
-- **Personal patterns over generic advice:** Insights are based on individual history, not assumptions about how everyone experiences their cycle.
-- **Accessible explanations:** The signal pages use plain-language education, and readings appear with the units, stability and confidence returned by the SDK.
-- **Respectful design:** No judgemental weight labels, alarming interpretations or unnecessary health warnings.
-- **Consent by design:** SmartSpectra is the core capability, while camera capture starts only after the user reviews the disclosure and explicitly consents.
-
-The aim is to make verified wellbeing signals easier to explore in personal context, while keeping users in control of their data. Keyboard navigation, responsive layouts and the current automated tests are implemented; a full assistive-technology audit remains outstanding.
+I built Baseline for adults who menstruate and want to explore their own signals across a cycle—without being told what is “normal.” People choose what to track, and the app keeps its explanations plain and cautious. The layout supports keyboard use and smaller screens; a full assistive-technology audit is still needed.
 
 ## Consent and Data Handling
 
-SmartSpectra is Baseline's core signal source. Camera capture is requested by the local SDK only after an adult confirms eligibility, accepts the notice and starts a check-in; no capture begins automatically. Consent is versioned on each saved SDK observation. SDK telemetry summaries are disabled, but Presage says derived measurements and session metadata are automatically sent for AI Insights involving Anthropic; developers cannot disable that processing. Baseline does not show the resulting Insight responses or send cycle, symptom or wellbeing context to Presage. Presage's policy says camera images/video and face-derived signals stay on-device.
+Camera capture starts only after an adult confirms they are 18+, reviews the notice and consents. The SDK runs on the API machine; Baseline doesn't store video.
 
-Current data handling:
+- The local app database is `data/baseline.sqlite` by default. There are no accounts, cloud sync or analytics, and the database is not encrypted.
+- Presage says the SDK automatically sends requested derived measurements and session metadata for Insights involving Anthropic. This cannot be disabled; opted-in EDA and arterial data may be included. Baseline doesn't send cycle or wellbeing logs and doesn't show the vendor's Insights. SDK telemetry summaries are disabled, which is separate from Insights processing.
+- Presage says face-derived signals stay on-device. Expression scores are optional, session-only, and not saved by Baseline.
+- JSON/CSV export and deletion happen locally. Demo records are fictional and never include SmartSpectra readings.
+- Gemini Nano is a separate, optional on-device explanation of aggregate correlations; it doesn't receive raw records or notes.
 
-- Application entries are stored in a local SQLite-format file at `data/baseline.sqlite` by default, using sql.js/WASM behind an Express API bound to `127.0.0.1` during development.
-- The app has no user account, cloud sync, analytics service or remote application backend. Fonts are bundled locally.
-- The local API owns the SDK and does not store raw video files. Derived measurements are sent through the SDK's authenticated Presage service for processing and automatic Insights involving Anthropic. SDK telemetry summaries are disabled; review Presage's privacy documentation for vendor-side data handling and retention.
-- JSON and CSV exports are generated in the browser and downloaded locally. Users can delete any individual entry or SmartSpectra reading on its page, and remove demo records or all records in Settings.
-- Local database contents and downloaded exports are not encrypted by this MVP. Anyone with access to the machine/workspace can access the file. Records remain until deleted or the local file/workspace is removed; OS backups are outside app control.
-- Baseline does not make on-demand requests to a Baseline cloud AI service. The optional Chrome Gemini Nano explanation is user-triggered and runs on-device over aggregate correlation statistics only; Chrome may download the model. Separately, the SDK automatically generates vendor Insights from derived measurements and sends them to Presage and Anthropic; the app does not display those responses. Demo mode is optional and contains fictional cycle, symptom, wellbeing, activity and weight records, but no SmartSpectra measurements; demo records are hidden by default. User-entered weight is not used to diagnose obesity or body composition.
-
-See [PRIVACY.md](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) for the current full notice. Before distribution, verify the current Presage policies, required user notices/consent, SDK license, and local camera behavior on supported hardware.
-
-Baseline is a general wellbeing application, not a medical device. It does not diagnose conditions, recommend treatments, predict heart attacks or make medical decisions.
+See the [full privacy notice](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) and Presage's current policies before trying a session. Baseline is for general wellbeing, not diagnosis or treatment.
 

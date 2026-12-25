@@ -3,7 +3,7 @@ import { orderedPeriods, phaseAtDate, type CyclePhase } from './cycle'
 import { compareWithPersonalMean, type MeasurementRecord } from './readings'
 import type { StoredRecord } from '../types'
 
-export const signalMetrics = ['pulse', 'hrv', 'breathing'] as const
+export const signalMetrics = ['pulse', 'hrv', 'breathing', 'eda'] as const
 
 const realReadings = (records: StoredRecord[]) => records
   .filter((record): record is MeasurementRecord => record.kind === 'measurement' && !record.isDemo)
@@ -52,6 +52,105 @@ export function signalsByPhase(records: StoredRecord[]) {
       return { metric, mean: values.length >= 3 ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined }
     }),
   }))
+}
+
+export const bodyStateLabels = {
+  activated: 'Signals may suggest higher activation',
+  calmer: 'Signals may suggest lower activation',
+  usual: 'Signals are near your recent range',
+  mixed: 'Signals point in different directions',
+  unclear: 'No consistent signal pattern',
+} as const
+
+const patternBaselineDays = 10
+const patternWindowDays = 14
+
+type SignalDirection = -1 | 0 | 1
+type BodyStateKind = keyof typeof bodyStateLabels
+
+function median(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+function directionFromPersonalRange(reading: MeasurementRecord, records: StoredRecord[]): SignalDirection | undefined {
+  if (reading.data.metric === 'eda' || reading.data.stable !== true) return undefined
+  const day = localDay(reading.data.measuredAt)
+  const priorByDay = new Map<string, number>()
+  for (const prior of realReadings(records)) {
+    const priorDay = localDay(prior.data.measuredAt)
+    if (prior.data.metric === reading.data.metric && prior.data.stable === true && priorDay < day) {
+      priorByDay.set(priorDay, prior.data.value)
+    }
+  }
+  const baseline = [...priorByDay.values()].slice(-patternWindowDays)
+  if (baseline.length < patternBaselineDays) return undefined
+
+  const center = median(baseline)
+  const mad = median(baseline.map((value) => Math.abs(value - center)))
+  const threshold = 2 * Math.max(1.4826 * mad, Math.abs(center) * 0.05)
+  const difference = reading.data.value - center
+  const direction: SignalDirection = difference > threshold ? 1 : difference < -threshold ? -1 : 0
+  // Lower HRV, unlike higher pulse or breathing, points toward activation.
+  return reading.data.metric === 'hrv' ? -direction as SignalDirection : direction
+}
+
+/** Requires 10 stable prior days per signal; the result is qualitative, not calibrated confidence. */
+export function bodyState(readings: MeasurementRecord[], records: StoredRecord[]) {
+  const latestByMetric = new Map(readings.map((reading) => [reading.data.metric, reading]))
+  const directions = [...latestByMetric.values()].flatMap((reading) => {
+    const direction = directionFromPersonalRange(reading, records)
+    return direction === undefined ? [] : [direction]
+  })
+  if (directions.length < 2) return undefined
+
+  const higher = directions.filter((direction) => direction > 0).length
+  const lower = directions.filter((direction) => direction < 0).length
+  let kind: BodyStateKind
+  let aligned: number
+  if (higher && lower) {
+    kind = 'mixed'
+    aligned = 0
+  } else if (higher >= 2) {
+    kind = 'activated'
+    aligned = higher
+  } else if (lower >= 2) {
+    kind = 'calmer'
+    aligned = lower
+  } else if (higher === 0 && lower === 0) {
+    kind = 'usual'
+    aligned = directions.length
+  } else {
+    kind = 'unclear'
+    aligned = 1
+  }
+  return { kind, aligned, compared: directions.length }
+}
+
+function readingsByDay(records: StoredRecord[]) {
+  const days = new Map<string, Map<string, MeasurementRecord>>()
+  for (const reading of realReadings(records)) {
+    const day = localDay(reading.data.measuredAt)
+    days.set(day, (days.get(day) ?? new Map()).set(reading.data.metric, reading))
+  }
+  return [...days].map(([day, latest]) => ({ day, readings: [...latest.values()] }))
+}
+
+export const latestReadings = (records: StoredRecord[]) => readingsByDay(records).at(-1)?.readings ?? []
+
+/** What the user logged on earlier days with the same body state; needs three such days. */
+export function feltBefore(readings: MeasurementRecord[], records: StoredRecord[]) {
+  const state = bodyState(readings, records)
+  if (!state) return undefined
+  const today = localDay(readings[0].data.measuredAt)
+  const logs = readingsByDay(records)
+    .filter((entry) => entry.day < today && bodyState(entry.readings, records)?.kind === state.kind)
+    .flatMap((entry) => records.flatMap((record) => record.kind === 'daily' && !record.isDemo && record.data.date === entry.day ? [record.data] : []))
+  if (logs.length < 3) return undefined
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+  const stress = logs.flatMap((log) => log.stress ? [log.stress] : [])
+  return { days: logs.length, energy: mean(logs.map((log) => log.energy)), mood: mean(logs.map((log) => log.mood)), stress: stress.length ? mean(stress) : undefined }
 }
 
 /** Days that have both a real reading and at least one log. */

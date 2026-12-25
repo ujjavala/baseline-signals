@@ -37,3 +37,40 @@ it('requires explicit consent and starts a real server-owned SDK session without
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/smartspectra/sessions', expect.objectContaining({ method: 'POST' })))
   expect(camera).not.toHaveBeenCalled()
 })
+
+it('keeps EDA, expressions, and the relative arterial waveform independently opt-in', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const method = init?.method ?? 'GET'
+    const body = method === 'POST' && url.endsWith('/sessions')
+      ? { id: 'real-session', status: 'running' }
+      : url.endsWith('/status')
+        ? { configured: true, supportedPlatform: true, sdkVersion: '3.5.0' }
+        : url.endsWith('/sessions/real-session')
+          ? { id: 'real-session', status: 'running', validationHint: null, error: null, measurements: [], breathingTrace: [], pressureTrace: [], expression: null }
+          : {}
+    return { ok: true, status: 200, json: async () => body } as Response
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<MemoryRouter><CheckInPage /></MemoryRouter>)
+  fireEvent.click(screen.getByRole('button', { name: 'Review consent' }))
+  const checkboxes = screen.getAllByRole('checkbox')
+  fireEvent.click(checkboxes[0])
+  fireEvent.click(checkboxes[1])
+  fireEvent.click(checkboxes[2])
+  fireEvent.click(checkboxes[3])
+  const start = screen.getByRole('button', { name: 'Start real check-in' })
+  await waitFor(() => expect(start).toHaveProperty('disabled', false))
+  fireEvent.click(start)
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/smartspectra/sessions', expect.objectContaining({
+    method: 'POST',
+    body: expect.stringContaining('"includeEda":true'),
+  })))
+  const request = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/sessions'))
+  expect(JSON.parse(String(request?.[1]?.body))).toEqual(expect.objectContaining({
+    includeEda: true,
+    includeExpressions: true,
+    includePressureTrace: false,
+  }))
+})

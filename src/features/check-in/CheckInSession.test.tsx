@@ -30,7 +30,7 @@ function stubApi(session: { status: number; body: unknown }) {
 async function startCheckIn() {
   const view = render(<MemoryRouter><CheckInPage /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: 'Review consent' }))
-  screen.getAllByRole('checkbox').forEach((checkbox) => fireEvent.click(checkbox))
+  screen.getAllByRole('checkbox').slice(0, 2).forEach((checkbox) => fireEvent.click(checkbox))
   const start = screen.getByRole('button', { name: 'Start real check-in' })
   await waitFor(() => expect(start).toHaveProperty('disabled', false))
   fireEvent.click(start)

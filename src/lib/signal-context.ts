@@ -1,5 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { orderedPeriods, phaseAtDate } from './cycle'
+import { signalMetrics } from './signals'
 import type { StoredRecord } from '../types'
 
 export type SignalContextInsight = {
@@ -13,8 +14,12 @@ export type SignalContextInsight = {
   confidenceInterval?: { level: 95; lower: number; upper: number }
 }
 
-const metricLabels = { pulse: 'Pulse', hrv: 'HRV', breathing: 'Breathing rate' } as const
+const metricLabels = { pulse: 'Pulse', hrv: 'HRV', breathing: 'Breathing rate', eda: 'EDA proxy' } as const
 const contextLabels = { energy: 'energy', mood: 'mood', sleepHours: 'sleep duration', stress: 'stress', activityMinutes: 'activity minutes', symptomIntensity: 'symptom intensity', weightKg: 'logged weight' } as const
+const metricLimitations = {
+  pulse: '', hrv: '', breathing: '',
+  eda: ' EDA Proxy relates to autonomic activity; it is not a specific measure of mood, stress or emotion, and its unit is not documented.',
+} as const
 
 function correlation(pairs: Array<[number, number]>) {
   const n = pairs.length
@@ -71,7 +76,7 @@ export function generateSignalContextInsights(records: StoredRecord[]): SignalCo
   }
   for (const [date, total] of weightTotals) contextValues.get('weightKg')!.set(date, total.total / total.count)
 
-  for (const metric of ['pulse', 'hrv', 'breathing'] as const) {
+  for (const metric of signalMetrics) {
     const byDate = new Map<string, number[]>()
     const byPhase = new Map<string, { values: number[]; unit: string }>()
     for (const record of measurements.filter((item) => item.data.metric === metric)) {
@@ -96,7 +101,7 @@ export function generateSignalContextInsights(records: StoredRecord[]): SignalCo
         id: `${metric}-phase`, metric: metricLabels[metric], context: 'estimated cycle phase',
         summary: `Your ${metricLabels[metric].toLowerCase()} observations averaged ${low.average.toFixed(1)} ${low.unit} in estimated ${low.phase.toLowerCase()} and ${high.average.toFixed(1)} ${high.unit} in estimated ${high.phase.toLowerCase()}.`,
         sampleSize: low.count + high.count,
-        limitation: 'This compares your available readings only. Phase dates are estimates; the difference does not show cause or predict future readings.',
+        limitation: `This compares your available readings only. Phase dates are estimates; the difference does not show cause or predict future readings.${metricLimitations[metric]}`,
       })
     }
 
@@ -115,7 +120,7 @@ export function generateSignalContextInsights(records: StoredRecord[]): SignalCo
           sampleSize: pairs.length,
           correlation: result.value,
           confidenceInterval: { level: 95, lower: result.lower, upper: result.upper },
-          limitation: 'This is a nominal 95% interval for a descriptive association, not a probability that the relationship is true. It is not adjusted for cycle phase, time trends, repeated-day dependence, or multiple comparisons; it does not establish cause, a medical finding, or a forecast. Missing logs and other factors may affect it.',
+          limitation: `This is a nominal 95% interval for a descriptive association, not a probability that the relationship is true. It is not adjusted for cycle phase, time trends, repeated-day dependence, or multiple comparisons; it does not establish cause, a medical finding, or a forecast. Missing logs and other factors may affect it.${metricLimitations[metric]}`,
         })
       }
     }
@@ -137,7 +142,7 @@ export function generateCycleWeightSignalInsights(records: StoredRecord[]): Sign
 
   const weightByDate = new Map([...weightsByDate].map(([date, values]) => [date, values.reduce((sum, value) => sum + value, 0) / values.length]))
   const insights: SignalContextInsight[] = []
-  for (const metric of ['pulse', 'hrv', 'breathing'] as const) {
+  for (const metric of signalMetrics) {
     const readingsByDate = new Map<string, { values: number[]; unit: string }>()
     for (const record of personalRecords) {
       if (record.kind !== 'measurement' || record.data.metric !== metric || record.data.source !== 'presage-smartspectra' || record.data.stable === false) continue
@@ -176,7 +181,7 @@ export function generateCycleWeightSignalInsights(records: StoredRecord[]): Sign
       context: 'estimated cycle phase + logged weight',
       summary: `Across ${low.signal.length} paired dates in estimated ${low.phase.toLowerCase()} (${low.cycles.size} recorded cycles) and ${high.signal.length} in estimated ${high.phase.toLowerCase()} (${high.cycles.size} recorded cycles), your average ${label} was ${low.averageSignal.toFixed(1)} ${low.unit} with ${low.averageWeight.toFixed(1)} kg logged, versus ${high.averageSignal.toFixed(1)} ${high.unit} with ${high.averageWeight.toFixed(1)} kg logged.`,
       sampleSize: low.signal.length + high.signal.length,
-      limitation: 'This is a side-by-side summary of your entries, not evidence that weight or cycle phase affects a signal. Cycle phases are estimates; this does not diagnose obesity, body composition or any health condition.',
+      limitation: `This is a side-by-side summary of your entries, not evidence that weight or cycle phase affects a signal. Cycle phases are estimates; this does not diagnose obesity, body composition or any health condition.${metricLimitations[metric]}`,
     })
   }
   return insights.sort((left, right) => right.sampleSize - left.sampleSize)

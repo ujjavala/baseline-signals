@@ -35,7 +35,11 @@ app.delete('/api/demo', (_request, response) => { recordsRepository.clearDemo();
 app.get('/api/smartspectra/status', (_request, response) => response.json(smartSpectraService.status()))
 app.post('/api/smartspectra/sessions', async (request, response) => {
   try {
-    response.status(201).json(await smartSpectraService.start(request.body?.consented === true, request.body?.consentVersion))
+    response.status(201).json(await smartSpectraService.start(request.body?.consented === true, request.body?.consentVersion, {
+      includeEda: request.body?.includeEda === true,
+      includeExpressions: request.body?.includeExpressions === true,
+      includePressureTrace: request.body?.includePressureTrace === true,
+    }))
   } catch (error) {
     const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 503
     response.status(status).json({ error: error instanceof Error ? error.message : 'SmartSpectra could not start.' })

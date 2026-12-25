@@ -18,8 +18,8 @@ export const api = {
   addDemo: () => request<{ added: boolean; count?: number }>('/api/demo', { method: 'POST' }),
   clearDemo: () => request<void>('/api/demo', { method: 'DELETE' }),
   smartSpectraStatus: () => request<{ configured: boolean; supportedPlatform: boolean; sdkVersion: string }>('/api/smartspectra/status'),
-  startSmartSpectra: (consentVersion: string) => request<{ id: string; status: string }>('/api/smartspectra/sessions', { method: 'POST', body: JSON.stringify({ consented: true, consentVersion }) }),
-  getSmartSpectraSession: (id: string) => request<{ id: string; status: string; validationHint: string | null; error: string | null; measurements: Array<{ metric: string; value: number; unit: string; stable: boolean; confidence?: number }> }>(`/api/smartspectra/sessions/${encodeURIComponent(id)}`),
+  startSmartSpectra: (consentVersion: string, options: { includeEda: boolean; includeExpressions: boolean; includePressureTrace: boolean }) => request<{ id: string; status: string }>('/api/smartspectra/sessions', { method: 'POST', body: JSON.stringify({ consented: true, consentVersion, ...options }) }),
+  getSmartSpectraSession: (id: string) => request<{ id: string; status: string; validationHint: string | null; error: string | null; measurements: Array<{ metric: 'pulse' | 'hrv' | 'breathing' | 'eda'; value: number; unit: string; stable: boolean; confidence?: number; hrvDetails?: { meanNn?: number; sdnn?: number; baevsky?: number } }>; breathingTrace: Array<{ at: string; chest?: number; abdomen?: number }>; pressureTrace: Array<{ at: string; value: number }>; expression: { at: string; stable: boolean; scores: Array<{ label: string; score: number }> } | null }>(`/api/smartspectra/sessions/${encodeURIComponent(id)}`),
   stopSmartSpectra: (id: string) => request<{ saved: number; records: Extract<StoredRecord, { kind: 'measurement' }>[] }>(`/api/smartspectra/sessions/${encodeURIComponent(id)}/stop`, { method: 'POST' }),
   cancelSmartSpectra: (id: string) => request<void>(`/api/smartspectra/sessions/${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true }),
 }

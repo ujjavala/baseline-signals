@@ -2,17 +2,23 @@ import { randomUUID } from 'node:crypto'
 import type { RecordData, StoredRecord } from '../src/types'
 import { createSdkMeasurementRecord } from './recordsService'
 
-type MetricName = 'pulse' | 'hrv' | 'breathing'
+type MetricName = 'pulse' | 'hrv' | 'breathing' | 'eda'
+type HrvDetails = { meanNn?: number; sdnn?: number; baevsky?: number }
 type Measurement = {
   value?: number
   stable?: boolean
   confidence?: number
   timestamp?: number | { toNumber: () => number }
   rmssd?: number
+  meanNn?: number
+  sdnn?: number
+  baevsky?: number
 }
 type MetricsPayload = {
-  cardio?: { pulseRate?: Measurement[]; hrv?: Measurement[] }
-  breathing?: { rate?: Measurement[] }
+  cardio?: { pulseRate?: Measurement[]; arterialPressureTrace?: Measurement[]; hrv?: Measurement[] }
+  breathing?: { rate?: Measurement[]; upperTrace?: Measurement[]; lowerTrace?: Measurement[] }
+  eda?: { trace?: Measurement[] }
+  face?: { expression?: Array<{ stable?: boolean; timestamp?: Measurement['timestamp']; scores?: Array<{ type?: number; confidence?: number }> }> }
 }
 type SessionMeasurement = {
   metric: MetricName
@@ -21,7 +27,11 @@ type SessionMeasurement = {
   measuredAt: string
   stable: boolean
   confidence?: number
+  hrvDetails?: HrvDetails
 }
+type BreathingTracePoint = { at: string; chest?: number; abdomen?: number }
+type ExpressionScore = { label: string; score: number }
+type LiveExpression = { at: string; stable: boolean; scores: ExpressionScore[] }
 type Session = {
   id: string
   sdk: InstanceType<typeof import('@smartspectra/node-sdk').SmartSpectraSDK>
@@ -30,6 +40,12 @@ type Session = {
   error: string | null
   latest: Map<MetricName, SessionMeasurement>
   stable: Map<MetricName, SessionMeasurement>
+  breathingTrace: Map<string, BreathingTracePoint>
+  pressureTrace: Map<string, { at: string; value: number }>
+  expression: LiveExpression | null
+  includeEda: boolean
+  includeExpressions: boolean
+  includePressureTrace: boolean
   consentedAt: string
   consentVersion: string
   timeout: ReturnType<typeof setTimeout>
@@ -37,7 +53,7 @@ type Session = {
   closing: boolean
 }
 
-const consentVersion = '2026-12-18'
+const consentVersion = '2026-12-25'
 const sessionLimitMs = 120_000
 let activeSession: Session | null = null
 
@@ -76,27 +92,72 @@ function lastMeasurement(items: Measurement[] | undefined) {
 function normalizeSample(metric: MetricName, sample: Measurement | undefined, fallbackTimestampUs: number): SessionMeasurement | null {
   if (!sample) return null
   const rawValue = metric === 'hrv' ? sample.rmssd : sample.value
-  if (typeof rawValue !== 'number' || !Number.isFinite(rawValue) || rawValue <= 0) return null
+  if (typeof rawValue !== 'number' || !Number.isFinite(rawValue) || (metric !== 'eda' && rawValue <= 0)) return null
   const timestamp = sample.timestamp ?? fallbackTimestampUs
   const measuredAt = new Date(toMilliseconds(timestamp)).toISOString()
+  const hrvDetails: HrvDetails = {}
+  if (metric === 'hrv') {
+    if (typeof sample.meanNn === 'number' && Number.isFinite(sample.meanNn) && sample.meanNn > 0) hrvDetails.meanNn = sample.meanNn
+    if (typeof sample.sdnn === 'number' && Number.isFinite(sample.sdnn) && sample.sdnn > 0) hrvDetails.sdnn = sample.sdnn
+    if (typeof sample.baevsky === 'number' && Number.isFinite(sample.baevsky) && sample.baevsky > 0) hrvDetails.baevsky = sample.baevsky
+  }
   return {
     metric,
     value: rawValue,
-    unit: metric === 'pulse' ? 'bpm' : metric === 'hrv' ? 'ms' : 'breaths/min',
+    unit: metric === 'pulse' ? 'bpm' : metric === 'hrv' ? 'ms' : metric === 'breathing' ? 'breaths/min' : 'not documented',
     measuredAt,
     stable: sample.stable === true,
     ...(typeof sample.confidence === 'number' && Number.isFinite(sample.confidence)
       ? { confidence: sample.confidence }
       : {}),
+    ...(Object.keys(hrvDetails).length ? { hrvDetails } : {}),
   }
 }
 
-export function extractSmartSpectraSamples(payload: MetricsPayload, timestampUs: number) {
+export function extractSmartSpectraSamples(payload: MetricsPayload, timestampUs: number, includeEda = false) {
   return [
     normalizeSample('pulse', lastMeasurement(payload.cardio?.pulseRate), timestampUs),
     normalizeSample('hrv', lastMeasurement(payload.cardio?.hrv), timestampUs),
     normalizeSample('breathing', lastMeasurement(payload.breathing?.rate), timestampUs),
+    ...(includeEda ? [normalizeSample('eda', lastMeasurement(payload.eda?.trace), timestampUs)] : []),
   ].filter((sample): sample is SessionMeasurement => sample !== null)
+}
+
+export function extractBreathingTrace(payload: MetricsPayload, timestampUs: number) {
+  const points = new Map<string, BreathingTracePoint>()
+  for (const [samples, field] of [[payload.breathing?.upperTrace, 'chest'], [payload.breathing?.lowerTrace, 'abdomen']] as const) {
+    for (const sample of samples ?? []) {
+      if (typeof sample.value !== 'number' || !Number.isFinite(sample.value)) continue
+      const at = new Date(toMilliseconds(sample.timestamp ?? timestampUs)).toISOString()
+      const point = points.get(at) ?? { at }
+      points.set(at, { ...point, [field]: sample.value })
+    }
+  }
+  return [...points.values()]
+}
+
+export function extractPressureTrace(payload: MetricsPayload, timestampUs: number) {
+  return (payload.cardio?.arterialPressureTrace ?? []).flatMap((sample) => {
+    if (typeof sample.value !== 'number' || !Number.isFinite(sample.value)) return []
+    return [{ at: new Date(toMilliseconds(sample.timestamp ?? timestampUs)).toISOString(), value: sample.value }]
+  })
+}
+
+const expressionLabels: Record<number, string> = {
+  0: 'Unspecified', 1: 'Angry', 2: 'Contempt', 3: 'Disgust',
+  4: 'Fear', 5: 'Happy', 6: 'Neutral', 7: 'Sad', 8: 'Surprise',
+}
+
+function normalizeExpression(expression: (NonNullable<MetricsPayload['face']>['expression'] extends Array<infer T> | undefined ? T : never) | undefined, fallbackTimestampUs: number): LiveExpression | null {
+  if (!expression) return null
+  const at = new Date(toMilliseconds(expression.timestamp ?? fallbackTimestampUs)).toISOString()
+  const scores = (expression.scores ?? []).flatMap((item) => {
+    const label = typeof item.type === 'number' ? expressionLabels[item.type] : undefined
+    return label && typeof item.confidence === 'number' && Number.isFinite(item.confidence) && item.confidence >= 0 && item.confidence <= 100
+      ? [{ label, score: item.confidence }]
+      : []
+  }).sort((a, b) => b.score - a.score)
+  return { at, stable: expression.stable === true, scores }
 }
 
 function snapshot(session: Session) {
@@ -106,6 +167,9 @@ function snapshot(session: Session) {
     validationHint: session.validationHint,
     error: session.error,
     measurements: [...session.latest.values()],
+    breathingTrace: [...session.breathingTrace.values()],
+    pressureTrace: session.includePressureTrace ? [...session.pressureTrace.values()] : [],
+    expression: session.includeExpressions ? session.expression : null,
   }
 }
 
@@ -121,7 +185,7 @@ export const smartSpectraService = {
     }
   },
 
-  async start(consented: boolean, requestedConsentVersion: unknown) {
+  async start(consented: boolean, requestedConsentVersion: unknown, options: { includeEda?: boolean; includeExpressions?: boolean; includePressureTrace?: boolean } = {}) {
     if (!consented || requestedConsentVersion !== consentVersion) {
       throw Object.assign(new Error('Current SmartSpectra consent is required before starting a session.'), { status: 400 })
     }
@@ -136,13 +200,23 @@ export const smartSpectraService = {
     if (!isSupportedPlatform()) {
       throw Object.assign(new Error('This OS and CPU architecture are not supported by the installed SmartSpectra Node SDK.'), { status: 501 })
     }
+    const includeEda = options.includeEda === true
+    const includeExpressions = options.includeExpressions === true
+    const includePressureTrace = options.includePressureTrace === true
 
     let session: Session | null = null
     try {
-      const { SmartSpectraSDK, CameraSelection, ProcessingStatus, breathingMetrics, cardioMetrics, decodeMetrics, SmartSpectraLogLevel } = await import('@smartspectra/node-sdk')
+      const { SmartSpectraSDK, CameraSelection, ProcessingStatus, MetricType, breathingMetrics, edaMetrics, decodeMetrics, SmartSpectraLogLevel } = await import('@smartspectra/node-sdk')
       const sdk = new SmartSpectraSDK({
         apiKey,
-        requestedMetrics: [...breathingMetrics, ...cardioMetrics],
+        requestedMetrics: [
+          ...breathingMetrics,
+          MetricType.PULSE_RATE,
+          MetricType.HRV,
+          ...(includeEda ? edaMetrics : []),
+          ...(includeExpressions ? [MetricType.EXPRESSIONS] : []),
+          ...(includePressureTrace ? [MetricType.ARTERIAL_PRESSURE_TRACE] : []),
+        ],
         enableTelemetry: false,
         logLevel: SmartSpectraLogLevel.kError,
       })
@@ -154,6 +228,12 @@ export const smartSpectraService = {
         error: null,
         latest: new Map(),
         stable: new Map(),
+        breathingTrace: new Map(),
+        pressureTrace: new Map(),
+        expression: null,
+        includeEda,
+        includeExpressions,
+        includePressureTrace,
         consentedAt: new Date().toISOString(),
         consentVersion,
         timeout: setTimeout(() => { void expireSession(session!) }, sessionLimitMs),
@@ -165,9 +245,31 @@ export const smartSpectraService = {
         try {
           const decoded = decodeMetrics(buffer)
           if (!decoded || Buffer.isBuffer(decoded)) return
-          for (const sample of extractSmartSpectraSamples(decoded as MetricsPayload, timestampUs)) {
+          const payload = decoded as MetricsPayload
+          for (const sample of extractSmartSpectraSamples(payload, timestampUs, session!.includeEda)) {
             session!.latest.set(sample.metric, sample)
             if (sample.stable) session!.stable.set(sample.metric, sample)
+          }
+          for (const point of extractBreathingTrace(payload, timestampUs)) {
+            const existing = session!.breathingTrace.get(point.at)
+            session!.breathingTrace.set(point.at, { ...existing, ...point })
+            if (session!.breathingTrace.size > 120) {
+              const oldest = session!.breathingTrace.keys().next().value
+              if (oldest) session!.breathingTrace.delete(oldest)
+            }
+          }
+          if (session!.includePressureTrace) {
+            for (const point of extractPressureTrace(payload, timestampUs)) {
+              session!.pressureTrace.set(point.at, point)
+              if (session!.pressureTrace.size > 120) {
+                const oldest = session!.pressureTrace.keys().next().value
+                if (oldest) session!.pressureTrace.delete(oldest)
+              }
+            }
+          }
+          if (session!.includeExpressions) {
+            const expression = normalizeExpression(payload.face?.expression?.at(-1), timestampUs)
+            if (expression) session!.expression = expression
           }
         } catch {
           session!.error = 'SmartSpectra returned a reading Baseline could not decode.'
@@ -218,14 +320,29 @@ export const smartSpectraService = {
       const saved: Extract<StoredRecord, { kind: 'measurement' }>[] = []
       if (save) {
         for (const sample of session.stable.values()) {
+          const explanation = sample.metric === 'eda'
+            ? 'An EDA Proxy value returned by SmartSpectra. The SDK documentation does not specify a unit.'
+            : sample.metric === 'hrv'
+              ? 'A SmartSpectra HRV observation. RMSSD is shown as the primary value; additional SDK HRV fields are retained.'
+              : sample.metric === 'breathing'
+                ? 'A camera-based SmartSpectra breathing-rate observation.'
+                : 'A camera-based SmartSpectra pulse-rate observation.'
+          const limitations = sample.metric === 'eda'
+            ? 'EDA Proxy relates to autonomic activity; it cannot identify emotion or cause, and its unit is not documented.'
+            : sample.metric === 'hrv'
+              ? 'Not a diagnosis or psychological stress measure. HRV generally needs a 60-second window; stability/confidence do not guarantee individual accuracy.'
+              : sample.metric === 'breathing'
+                ? 'Not a clinical respiratory assessment. Breathing rate generally needs a 30-second window; stability/confidence do not guarantee individual accuracy.'
+                : 'Not a diagnosis or medical measurement. Stability and confidence do not guarantee accuracy for an individual.'
           const result = createSdkMeasurementRecord({
             ...sample,
             source: 'presage-smartspectra',
             quality: 'stable',
-            explanation: 'A camera-based SmartSpectra observation. This is for general wellbeing reflection only.',
-            limitations: 'Not a diagnosis or medical measurement. Stability and confidence do not guarantee accuracy for an individual.',
+            explanation,
+            limitations,
             confidence: sample.confidence,
             stable: sample.stable,
+            hrvDetails: sample.hrvDetails,
             consentedAt: session.consentedAt,
             consentVersion: session.consentVersion,
           } satisfies RecordData<'measurement'>)
