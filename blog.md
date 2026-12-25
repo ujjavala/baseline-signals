@@ -42,7 +42,7 @@ My cycle, Wellbeing and Settings show clearly marked fictional demo data. The ov
 
 **GitHub repository:** [github.com/ujjavala/baseline-signals](https://github.com/ujjavala/baseline-signals)
 
-The repository includes setup instructions and the [privacy notice](PRIVACY.md). To run the UI and local API, use `docker compose up --build` and open <http://localhost:5173>. For real capture, follow the [host-native setup](README.md#run-the-local-try-out); the API must run on a supported camera host. Docker Desktop on macOS cannot pass the host camera into the container.
+The repository includes setup instructions and the [privacy notice](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md). To run the UI and local API, use `docker compose up --build` and open <http://localhost:5173>. For real capture, follow the [host-native setup](https://github.com/ujjavala/baseline-signals/blob/main/README.md#run-the-local-try-out); the API must run on a supported camera host. Docker Desktop on macOS cannot pass the host camera into the container.
 
 ## How It Responds to Human Signals
 
@@ -75,7 +75,7 @@ Before a local capture, users confirm they are 18+, review the notice and explic
 - The optional explanation receives aggregate correlation statistics; an AI idea receives only aggregate signal/context and prior-feedback counts, not raw readings, dates, notes or weight values. Local runs try the configured OpenAI-compatible endpoint, then Chrome's on-device model, then no inference. Vercel uses the browser model or no inference. Provider keys stay in the local API; remote endpoints must use HTTPS and may have their own data policies.
 - Demo records are fictional and kept separate from SmartSpectra measurements. The app is for general wellbeing reflection, not diagnosis or treatment.
 
-See the [full privacy notice](PRIVACY.md) and Presage's policies for details.
+See the [full privacy notice](https://github.com/ujjavala/baseline-signals/blob/main/PRIVACY.md) and Presage's policies for details.
 
 ## Technical Architecture
 
