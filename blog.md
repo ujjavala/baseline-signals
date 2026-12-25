@@ -4,9 +4,9 @@
 
 ## What I Built
 
-Cycle apps track dates; journals track how a day felt. **Baseline** brings those views together with consented SmartSpectra readings and the cycle and wellbeing context people choose to log.
+A period calendar can show when someone logged a period; a journal can capture how the day felt. **Baseline** adds consented SmartSpectra pulse, HRV and breathing readings, so women can view those signals alongside estimated cycle phase and the symptoms, sleep, energy, mood, stress or activity they choose to log.
 
-People can track periods, symptoms, sleep, energy, mood, stress and activity; compare stable pulse, HRV and breathing readings with their own history; and explore patterns without treating them as diagnoses. A personal playbook can resurface an action after someone marks it helpful on three different days with a similar signal pattern.
+Instead of scoring someone against a generic norm, Baseline compares stable readings with her own history. Over time, this may make recurring changes across her cycle—or alongside everyday context—easier to notice and organize. It does not show what caused a change. A personal playbook can resurface an action she has marked helpful on three different days with a similar signal pattern.
 
 ## Demo
 
@@ -48,7 +48,9 @@ The repository includes setup instructions and the [privacy notice](PRIVACY.md).
 
 During a consented local check-in, Presage's Node SDK measures pulse, HRV and breathing from the camera attached to the API host. The page shows live chest and abdomen breathing traces. HRV includes RMSSD, mean NN, SDNN and Baevsky's index when available. EDA Proxy, facial-expression categories and a relative arterial waveform are separate opt-ins.
 
-After a standard check-in, stable pulse, HRV, breathing and opted-in EDA readings can be saved. The app compares readings with a personal mean after five earlier readings of that signal. For context patterns, it needs at least ten matched days; it shows an association only when the absolute correlation is at least 0.5 and the nominal 95% interval excludes zero. Two or more core signals moving beyond their recent range together can form a tentative signal pattern. If a person marks the same playbook action helpful on three different days, Baseline can suggest it again when that pattern returns.
+After a standard check-in, stable pulse, HRV, breathing and opted-in EDA readings can be saved. Baseline compares a reading with a personal mean after five earlier readings. With at least ten matched days, it can show a signal/context association when the absolute correlation is at least 0.5 and the nominal 95% interval excludes zero. Two or more core signals moving beyond their recent ranges together can form a tentative pattern. When that pattern returns, the playbook can offer an action the person previously marked helpful on three different days.
+
+These personal comparisons can help women notice whether a signal tends to shift around an estimated phase or alongside something they logged, such as sleep or symptoms. The app calculates the patterns from saved data; an optional AI explanation can restate eligible aggregate correlations in plain language. It does not analyze camera images or raw diary entries, and it cannot tell whether the cycle caused a change or diagnose a condition. If no model is available, the deterministic patterns still work.
 
 ![Signals history view with pulse, HRV, breathing and EDA cards, an empty observations panel, paced-breathing history and personal trends](https://raw.githubusercontent.com/ujjavala/baseline-signals/main/docs/screenshots/signals.png)
 
@@ -62,7 +64,7 @@ After a standard check-in, stable pulse, HRV, breathing and opted-in EDA reading
 
 **Best Accessibility or Wellbeing Use**
 
-I built Baseline for adults who menstruate and want to explore their own signals across a cycle. People choose what to track, and the app pairs personal readings with everyday context using clear, approachable language.
+Baseline is for women who want to understand their own experience across a cycle, not just keep a calendar. It lets each person choose what to track and compare her readings with her own history, using estimated phases and non-diagnostic language rather than assuming every cycle or body is the same.
 
 ## Consent and Data Handling
 
